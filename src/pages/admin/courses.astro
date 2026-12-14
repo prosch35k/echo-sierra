@@ -146,6 +146,16 @@ const STATE = { draft: 'Draft: not visible to students', published: 'Published',
             <button class="btn btn-primary btn-small" type="submit">Create course</button>
           </form>
         </details>
+        <details class="new imp">
+          <summary class="btn btn-quiet btn-small">Import courses</summary>
+          <div class="stack">
+            <p class="small muted">Upload an Echo Sierra course file (.zip), for example one converted from a Moodle backup.</p>
+            <input type="file" id="impFile" accept=".zip" aria-label="Course file" />
+            <label class="small chk"><input type="checkbox" id="impPub" /> Publish the lessons straight away</label>
+            <button class="btn btn-primary btn-small" type="button" id="impGo">Import</button>
+            <p class="small" id="impMsg" role="status" aria-live="polite"></p>
+          </div>
+        </details>
       </aside>
 
       <div class="main">
@@ -236,7 +246,58 @@ const STATE = { draft: 'Draft: not visible to students', published: 'Published',
   </div>
 </Base>
 
+<script>
+  import { unzipSync, strFromU8 } from 'fflate';
+  const file = document.getElementById('impFile') as HTMLInputElement;
+  const msg = document.getElementById('impMsg') as HTMLElement;
+  const go = document.getElementById('impGo') as HTMLButtonElement;
+  const say = (t: string, err = false) => {
+    msg.textContent = t;
+    msg.style.color = err ? '#a32019' : '';
+  };
+  go?.addEventListener('click', async () => {
+    const f = file.files?.[0];
+    if (!f) return say('Choose a .zip file first.', true);
+    go.disabled = true;
+    try {
+      const files = unzipSync(new Uint8Array(await f.arrayBuffer()));
+      if (!files['courses.json']) throw new Error('This zip has no courses.json, so it is not an Echo Sierra course file.');
+      const bundle = JSON.parse(strFromU8(files['courses.json']));
+      const images = Object.keys(files).filter((k) => k.startsWith('img/'));
+      for (const [i, key] of images.entries()) {
+        say(`Uploading images: ${i + 1} of ${images.length}…`);
+        const fd = new FormData();
+        fd.append('key', key);
+        fd.append('file', new Blob([files[key]]), key.split('/').pop());
+        const r = await fetch('/api/admin/import-media', { method: 'POST', body: fd });
+        if (!r.ok) throw new Error(`Image ${key}: ${await r.text()}`);
+      }
+      say('Creating courses and lessons…');
+      const r = await fetch('/api/admin/import', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...bundle, publish: (document.getElementById('impPub') as HTMLInputElement).checked }),
+      });
+      if (!r.ok) throw new Error(await r.text());
+      const res = await r.json();
+      say(`Imported ${res.courses.length} courses with ${res.courses.reduce((a: number, c: any) => a + c.lessons, 0)} lessons and ${images.length} images.`);
+      setTimeout(() => (location.href = `/admin/courses/?c=${res.courses[0]?.id ?? ''}`), 1500);
+    } catch (e) {
+      say((e as Error).message, true);
+      go.disabled = false;
+    }
+  });
+</script>
+
 <style>
+  .imp {
+    margin-top: 0.6rem;
+  }
+  .chk {
+    display: flex;
+    gap: 0.4rem;
+    align-items: center;
+  }
   .grid {
     display: grid;
     grid-template-columns: 17rem minmax(0, 1fr);

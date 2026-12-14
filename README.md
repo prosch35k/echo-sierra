@@ -54,6 +54,18 @@ These can be edited directly on github.com (open the file, click the pencil icon
 
 Lesson content is not in the code: it's written in the lesson editor and stored in the database.
 
+## Importing from Moodle
+
+A Moodle course backup (.mbz) can be turned into Echo Sierra courses: one course per top-level Moodle section, its pages (and Moodle "lessons") as lessons in order, images included. Quizzes, books and the Archive/WIP sections are left out.
+
+```sh
+mkdir mbz && tar -xzf backup.mbz -C mbz
+python3 tools/moodle/extract.py mbz moodle.json
+node --experimental-strip-types tools/moodle/convert.mjs moodle.json mbz courses.zip --training S1
+```
+
+Then, on the site: **Edit courses → Import courses**, choose `courses.zip`, and press Import. Lessons arrive as drafts unless you tick "Publish the lessons straight away". Images that lived on other websites become links marked "[Image: …]"; re-upload them in the editor.
+
 ## Run it on your own computer
 
 Install [Node.js](https://nodejs.org) 22 or newer, then:

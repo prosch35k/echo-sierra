@@ -40,7 +40,7 @@ export function extensions(opts: { editing?: boolean } = {}) {
     Color,
     Highlight.configure({ multicolor: true }),
     TextAlign.configure({ types: ['heading', 'paragraph'] }),
-    Image.configure({ HTMLAttributes: { loading: 'lazy' } }),
+    Image.configure({ inline: true, HTMLAttributes: { loading: 'lazy' } }),
     TableKit.configure({ table: { resizable: false } }),
     // Only needed to open lessons written before the editor stored JSON.
     ...(opts.editing ? [Markdown] : []),
