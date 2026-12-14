@@ -25,9 +25,9 @@ const arrow = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9M8.5 4
 
 const steps = [
   { t: 'Apply in Control Center', d: 'Register a training request for the course you want. Check its entry requirements on the wiki first.' },
-  { t: 'Wait for your turn', d: 'When your request moves to pre-training you get an email, access to the Moodle course and, for most courses, a mentor.' },
-  { t: 'Study and pass the theory test', d: 'The theory is self-study, with a deadline set in Moodle. For S1 this starts with a pilot test.' },
-  { t: 'Train in the simulator', d: 'Exercises with your mentor, built around one aerodrome and a growing amount of traffic.' },
+  { t: 'Wait for your turn', d: 'When your request moves to pre-training you get an email, access to the course here on Echo Sierra and, for most courses, a mentor.' },
+  { t: 'Study the theory and practise it', d: 'Read the lessons at your own pace and work through the simulator exercises in them. Then pass the theory test. For S1 this starts with a pilot test.' },
+  { t: 'Train with your mentor', d: 'Sweatbox sessions in EuroScope, built around one aerodrome and a growing amount of traffic.' },
   { t: 'Control live traffic', d: 'Online sessions on the network with your mentor listening in, ideally during an event.' },
   { t: 'Take the checkout', d: 'The VATEUD core test for ratings and, from S2, a Controller Practical Test. Endorsements are signed off by your mentor.' },
 ];
@@ -40,17 +40,17 @@ const expectations = [
 ];
 
 const promises = [
-  { icon: 'browser', t: 'Opens in your browser', d: 'Nothing to install and no sector files to set up before your first session. Any computer will do.' },
-  { icon: 'traffic', t: 'Traffic that flies itself', d: 'Scripted pilots read back, taxi and fly the procedures, so classmates no longer have to fly for each other.' },
-  { icon: 'aerodrome', t: 'An airport built to teach', d: 'A fictional aerodrome where we choose the procedures, so each exercise isolates one idea before you meet ESGG or ESSA.' },
-  { icon: 'replay', t: 'Replay and feedback', d: 'Mentors mark moments in a recorded session for you to watch back afterwards.', planned: true },
+  { icon: 'browser', t: 'The theory, in one place', d: 'The Swedish courses are written and kept here, with quizzes along the way and your progress saved as you go.' },
+  { icon: 'traffic', t: 'Exercises inside the lessons', d: 'Read about a procedure, then try it straight away on a TopSky-style scope in your browser, with scripted pilots who read back.' },
+  { icon: 'aerodrome', t: 'Practise as often as you like', d: 'Exercises are yours to repeat on your own time. They don’t count as training sessions and don’t replace your mentor.' },
+  { icon: 'replay', t: 'Arrive ready for your mentor', d: 'Sessions with a mentor are limited. Students who have already practised the basics get much more out of each one.' },
 ];
 
 const roadmap = [
-  { phase: 'Now', alt: 'FL100', t: 'Training in EuroScope', d: 'All courses run as they do today: EuroScope, the Swedish sector file package and the sweatbox.' },
-  { phase: 'Next', alt: '6000', t: 'First flight of the simulator', d: 'The browser simulator and the fictional aerodrome, ESZZ, open for testing with the training team.' },
-  { phase: 'Then', alt: '4000', t: 'Exercises move over', d: 'Simulator exercises move to Echo Sierra one course at a time. Course pages will say which.' },
-  { phase: 'Later', alt: '2000', t: 'Replay and feedback', d: 'Recorded sessions with mentor notes, so feedback points at the exact moment it is about.' },
+  { phase: 'Now', alt: 'FL100', t: 'Theory moves from Moodle', d: 'The Swedish courses move here one at a time, starting with S1. Moodle stays until a course has moved.' },
+  { phase: 'Next', alt: '6000', t: 'First exercises', d: 'Simulator exercises appear in the S1 lessons, tested with the training team before students see them.' },
+  { phase: 'Then', alt: '4000', t: 'Exercises in every course', d: 'More exercises, more traffic, and the other ratings and endorsements, one course at a time.' },
+  { phase: 'Later', alt: '2000', t: 'Your own airspace', d: 'Exercises set in Norrvik, a fictional airspace where we choose the procedures so each one teaches a single idea.' },
 ];
 ---
 
@@ -61,7 +61,8 @@ const roadmap = [
       <div class="hero-copy">
         <h1 id="hero-title">From Delivery to Sweden&nbsp;Control.</h1>
         <p class="lede">
-          Structured ATC training for Sweden FIR on VATSIM, with a browser simulator built around how we teach.
+          The Swedish ATC theory for VATSIM, with simulator exercises built into the lessons. Read it, practise it, and
+          arrive at your first session ready.
         </p>
         <div class="hero-actions">
           <a class="btn btn-primary" href={url('get-started/')}>Get Started <Fragment set:html={arrow} /></a>
@@ -69,7 +70,7 @@ const roadmap = [
         </div>
         <p class="status">
           <span class="tag tag-magenta">In development</span>
-          <span>Training still runs in EuroScope while we build the simulator.</span>
+          <span>Courses are moving here from Moodle. Sessions with your mentor still run in EuroScope.</span>
         </p>
       </div>
       <div class="hero-chart">
@@ -82,10 +83,10 @@ const roadmap = [
   <section id="simulator" class="section" aria-labelledby="why-title">
     <div class="wrap split">
       <div class="split-head">
-        <h2 id="why-title">A sweatbox that doesn't need a crowd.</h2>
+        <h2 id="why-title">Theory you can practise.</h2>
         <p class="muted measure">
-          Today a simulator session needs a mentor, a student and enough people to fly the traffic. Echo Sierra
-          is a training simulator of our own, so the people in the session can spend it on the student.
+          VATEUD limits how many sessions a student gets with a mentor for each rating and endorsement. So the theory
+          comes with exercises you can do on your own, as many times as you need, before those sessions start.
         </p>
       </div>
       <ul class="promises">
@@ -95,7 +96,6 @@ const roadmap = [
             <div>
               <h3>
                 {p.t}
-                {p.planned && <span class="tag tag-magenta">Planned</span>}
               </h3>
               <p class="muted">{p.d}</p>
             </div>
@@ -154,7 +154,7 @@ const roadmap = [
   <section id="roadmap" class="section roadmap" aria-labelledby="roadmap-title">
     <div class="wrap">
       <div class="section-head roadmap-head">
-        <h2 id="roadmap-title">Where the simulator is heading.</h2>
+        <h2 id="roadmap-title">Where Echo Sierra is heading.</h2>
         <p class="muted measure">
           We're building it in the open, one step at a time, and only moving a course over when it's ready. No dates
           until we can keep them.
@@ -194,12 +194,12 @@ const roadmap = [
       <h2 id="mentors-title">For mentors and examiners.</h2>
       <div class="mentors-copy">
         <p>
-          You give up evenings to train people. Echo Sierra is meant to give some of that time back: no traffic files to
-          prepare, no pilots to round up, and the same exercise every time, so you can compare students fairly.
+          You give up evenings to train people, and each student only gets so many sessions with you. Echo Sierra lets
+          them drill phraseology and procedures on their own first, so your sessions can go further than the basics.
         </p>
         <p class="muted">
-          We want mentors involved in shaping the exercises from the start. If you'd like to mentor in Sweden, or have
-          ideas for the simulator, talk to us.
+          Mentors can add sessions to the booking calendar in a course and see who has signed up. We'd also like your
+          help writing lessons and exercises. If you'd like to mentor in Sweden, or have ideas, talk to us.
         </p>
         <a class="text-link" href={`mailto:${links.email}?subject=Mentoring%20in%20Sweden`}>
           Email the training team <Fragment set:html={arrow} />
@@ -215,7 +215,7 @@ const roadmap = [
         <h2 id="about-title">About us.</h2>
         <p class="muted measure">
           We are the Sweden training team at VATSIM Scandinavia. We write the Swedish course material, run the training
-          queue and organise the mentors, and Echo Sierra is our project to make that training better.
+          queue and organise the mentors. Echo Sierra is where that course material now lives.
         </p>
         <a class="text-link" href={links.staff}>All VATSCA staff <Fragment set:html={arrow} /></a>
       </div>
