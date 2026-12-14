@@ -25,11 +25,16 @@ if (Astro.request.method === 'POST') {
     if (!['student', 'mentor', 'staff'].includes(role)) err = 'Unknown role.';
     else if (cid === u.cid && role !== 'staff') err = 'You can’t remove your own staff role. Ask another staff member.';
     else if (adminCids().includes(cid) && role !== 'staff') err = 'This person is set as staff in the site settings (ADMIN_CIDS).';
-    else await d.prepare('UPDATE users SET role = ? WHERE cid = ?').bind(role, cid).run();
+    else
+      // Training staff see every course, so they don't have trainings.
+      await d.batch([
+        d.prepare('UPDATE users SET role = ? WHERE cid = ?').bind(role, cid),
+        ...(role === 'staff' ? [d.prepare('DELETE FROM user_trainings WHERE cid = ?').bind(cid)] : []),
+      ]);
   } else if (action === 'add-training') {
     const code = String(f.get('code') ?? '');
     if (!TRAININGS.includes(code)) err = 'Unknown training.';
-    else await d.prepare('INSERT OR IGNORE INTO user_trainings (cid, code) SELECT cid, ? FROM users WHERE cid = ?').bind(code, cid).run();
+    else await d.prepare("INSERT OR IGNORE INTO user_trainings (cid, code) SELECT cid, ? FROM users WHERE cid = ? AND role <> 'staff'").bind(code, cid).run();
   } else if (action === 'remove-training') {
     await d.prepare('DELETE FROM user_trainings WHERE cid = ? AND code = ?').bind(cid, String(f.get('code') ?? '')).run();
   }
@@ -98,6 +103,9 @@ const people = rows.map((r) => ({ ...r, trainings: splitTrainings(r.trainings) }
                       </form>
                     </td>
                     <td>
+                      {p.role === 'staff' ? (
+                        <span class="small muted">All courses</span>
+                      ) : (
                       <div class="chips">
                         {p.trainings.map((t) => (
                           <form method="post" class="chip">
@@ -126,6 +134,7 @@ const people = rows.map((r) => ({ ...r, trainings: splitTrainings(r.trainings) }
                           </div>
                         </details>
                       </div>
+                      )}
                     </td>
                     <td class="data muted">{fmtDate(p.last_seen)}</td>
                   </tr>

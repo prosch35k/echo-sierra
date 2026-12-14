@@ -167,6 +167,10 @@ const MIGRATIONS: string[] = [
   );
   INSERT OR IGNORE INTO user_trainings (cid, code) SELECT cid, training FROM users WHERE training IS NOT NULL AND training <> ''
   `,
+  // 8: training staff see every course, so they have no trainings
+  `
+  DELETE FROM user_trainings WHERE cid IN (SELECT cid FROM users WHERE role = 'staff')
+  `,
 ];
 
 let ready: Promise<void> | null = null;

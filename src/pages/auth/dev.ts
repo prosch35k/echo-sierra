@@ -31,7 +31,7 @@ export const POST: APIRoute = async ({ request, url, cookies, redirect }) => {
   const d = db();
   await d.batch([
     d.prepare('UPDATE users SET role = ? WHERE cid = ?').bind(role, cid),
-    ...(training ? [d.prepare('INSERT OR IGNORE INTO user_trainings (cid, code) VALUES (?, ?)').bind(cid, training)] : []),
+    ...(training && role !== 'staff' ? [d.prepare('INSERT OR IGNORE INTO user_trainings (cid, code) VALUES (?, ?)').bind(cid, training)] : []),
   ]);
   return redirect(safeNext(String(f.get('next') || '')));
 };
