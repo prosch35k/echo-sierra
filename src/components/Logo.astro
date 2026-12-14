@@ -1,24 +1,26 @@
 ---
-// Wordmark: a compulsory reporting point (filled triangle), the chart symbol
-// for a fix you must call. Echo Sierra is spelled the way a controller says "ES".
+// Mark: "ES" in Morse (· ···) drawn as a radar track: three history dots
+// climbing towards a position symbol, the way an aircraft looks on the scope.
 interface Props { tone?: 'ink' | 'light' }
 const { tone = 'ink' } = Astro.props;
 ---
 
 <span class:list={['logo', tone]}>
-  <svg viewBox="0 0 28 28" aria-hidden="true">
-    <path d="M14 3 L25.5 23.5 H2.5 Z" fill="currentColor" />
-    <circle cx="14" cy="16.2" r="2.6" fill="var(--logo-hole)" />
+  <svg viewBox="0 0 32 32" aria-hidden="true">
+    <circle cx="3.6" cy="24.6" r="1.75" fill="currentColor" opacity=".45" />
+    <circle cx="15.03" cy="18" r="1.75" fill="currentColor" opacity=".7" />
+    <circle cx="20.75" cy="14.7" r="1.75" fill="currentColor" opacity=".9" />
+    <rect x="24.6" y="7.15" width="6.2" height="6.2" fill="none" stroke="var(--logo-accent)" stroke-width="2.3" />
   </svg>
   <span class="name">Echo Sierra</span>
 </span>
 
 <style>
   .logo {
-    --logo-hole: var(--paper);
+    --logo-accent: var(--magenta);
     display: inline-flex;
     align-items: center;
-    gap: 0.55rem;
+    gap: 0.4rem;
     font-family: var(--font-display);
     font-weight: 650;
     font-size: 1.22rem;
@@ -27,14 +29,11 @@ const { tone = 'ink' } = Astro.props;
     white-space: nowrap;
   }
   .logo.light {
-    --logo-hole: var(--night);
+    --logo-accent: var(--night-magenta);
   }
   svg {
-    width: 1.35rem;
-    height: 1.35rem;
-    color: var(--magenta);
-  }
-  .light svg {
-    color: var(--night-magenta);
+    width: 1.9rem;
+    height: 1.9rem;
+    margin: -0.2rem 0 0 -0.15rem;
   }
 </style>
