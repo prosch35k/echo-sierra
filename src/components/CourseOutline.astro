@@ -1,0 +1,138 @@
+---
+/** A course's sections, subsections and lessons, as students see them. Renders itself for deeper levels. */
+import type { OutlineItem } from '../server/courses';
+interface Props {
+  items: OutlineItem[];
+  course: string;
+  depth?: number;
+  numbers: Map<number, number>;
+}
+const { items, course, depth = 0, numbers } = Astro.props;
+const visible = items.filter((i) => i.kind === 'lesson' || i.lessons > 0);
+---
+
+<ol class={`ol d${depth}`}>
+  {
+    visible.map((i) =>
+      i.kind === 'lesson' ? (
+        <li class={`ls${i.done ? ' done' : ''}`}>
+          <span class="n data" aria-hidden="true">{i.done ? '✓' : numbers.get(i.id)}</span>
+          <a href={`/learn/${course}/${i.slug}/`}>{i.title}</a>
+          <span class="meta data small">
+            {i.best !== null && `Quiz best ${i.best}%`}
+            {i.done ? <span class="ok">Done</span> : ''}
+          </span>
+        </li>
+      ) : (
+        <li class="sec">
+          {depth === 0 ? (
+            <details open>
+              <summary>
+                <span class="st">{i.title}</span>
+                <span class="data small muted">{i.done} / {i.lessons}</span>
+              </summary>
+              <Astro.self items={i.items} course={course} depth={depth + 1} numbers={numbers} />
+            </details>
+          ) : (
+            <>
+              <p class="sub">{i.title}</p>
+              <Astro.self items={i.items} course={course} depth={depth + 1} numbers={numbers} />
+            </>
+          )}
+        </li>
+      ),
+    )
+  }
+</ol>
+
+<style>
+  .ol {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .d0 {
+    border-top: 1.5px solid var(--ink);
+  }
+  .sec details > summary {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem;
+    padding: 1.1rem 0 0.6rem;
+    cursor: pointer;
+    list-style: none;
+    border-bottom: 1px solid var(--rule);
+  }
+  .sec details > summary::-webkit-details-marker {
+    display: none;
+  }
+  .sec details > summary .st::before {
+    content: '▸';
+    display: inline-block;
+    width: 1.2rem;
+    color: var(--magenta);
+    transition: transform 0.15s;
+  }
+  .sec details[open] > summary .st::before {
+    transform: rotate(90deg);
+  }
+  .st {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: var(--step-1);
+    letter-spacing: -0.01em;
+  }
+  .sub {
+    font-family: var(--font-display);
+    font-weight: 600;
+    color: var(--ink-2);
+    padding: 1rem 0 0.3rem 1.2rem;
+    font-size: var(--step-0);
+  }
+  .d1,
+  .d2 {
+    padding-left: 1.2rem;
+  }
+  .ls {
+    display: grid;
+    grid-template-columns: 2.2rem 1fr auto;
+    gap: 1rem;
+    align-items: center;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .n {
+    display: grid;
+    place-items: center;
+    width: 1.9rem;
+    height: 1.9rem;
+    border-radius: 50%;
+    border: 1.5px solid var(--rule-strong);
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--ink-2);
+  }
+  .done .n {
+    background: var(--magenta);
+    border-color: var(--magenta);
+    color: #fff;
+  }
+  .ls a {
+    font-family: var(--font-display);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .ls a:hover {
+    color: var(--magenta);
+  }
+  .meta {
+    display: flex;
+    gap: 1rem;
+    color: var(--ink-3);
+  }
+  .ok {
+    color: #2f7d4f;
+    font-weight: 600;
+  }
+</style>

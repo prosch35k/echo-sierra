@@ -54,18 +54,89 @@ export async function courseBySlug(slug: string) {
   return db().prepare('SELECT * FROM courses WHERE slug = ?').bind(slug).first<Course>();
 }
 
-/** Published lessons of a course, in order, with this user's progress. */
+export interface SectionRow {
+  id: number;
+  course_id: number;
+  parent_id: number | null;
+  title: string;
+  position: number;
+}
+export interface OutlineLesson {
+  kind: 'lesson';
+  id: number;
+  slug: string;
+  title: string;
+  position: number;
+  section_id: number | null;
+  done: number | null;
+  best: number | null;
+  state: 'draft' | 'published' | 'changed';
+  updated_at: number;
+}
+export interface OutlineSection extends SectionRow {
+  kind: 'section';
+  items: (OutlineSection | OutlineLesson)[];
+  lessons: number; // lessons inside, all levels
+  done: number;
+}
+export type OutlineItem = OutlineSection | OutlineLesson;
+
+/**
+ * A course as a tree: sections, subsections and lessons, each level in its own order.
+ * Lessons outside any section come first. With `all`, unpublished lessons are included (for the editor).
+ */
+export async function outline(courseId: number, cid: number, all = false) {
+  const d = db();
+  const [{ results: secs }, { results: ls }] = await Promise.all([
+    d.prepare('SELECT * FROM sections WHERE course_id = ?').bind(courseId).all<SectionRow>(),
+    d
+      .prepare(
+        `SELECT l.id, l.slug, ${all ? 'l.title' : 'coalesce(l.published_title, l.title)'} AS title, l.position, l.section_id, l.updated_at,
+          (SELECT completed_at FROM progress p WHERE p.lesson_id = l.id AND p.cid = ?2) AS done,
+          (SELECT max(score * 100 / max(total, 1)) FROM quiz_attempts q WHERE q.lesson_id = l.id AND q.cid = ?2) AS best,
+          CASE WHEN l.published_blocks IS NULL THEN 'draft'
+               WHEN l.published_blocks = l.blocks AND l.published_title = l.title THEN 'published' ELSE 'changed' END AS state
+         FROM lessons l WHERE l.course_id = ?1 ${all ? '' : 'AND l.published_blocks IS NOT NULL'}`,
+      )
+      .bind(courseId, cid)
+      .all<Omit<OutlineLesson, 'kind'>>(),
+  ]);
+  const nodes = new Map<number, OutlineSection>(secs.map((s) => [s.id, { ...s, kind: 'section', items: [], lessons: 0, done: 0 }]));
+  const root: OutlineItem[] = [];
+  for (const s of nodes.values()) (s.parent_id && nodes.get(s.parent_id) ? nodes.get(s.parent_id)!.items : root).push(s);
+  for (const l of ls) {
+    const item: OutlineLesson = { ...l, kind: 'lesson' };
+    (l.section_id && nodes.get(l.section_id) ? nodes.get(l.section_id)!.items : root).push(item);
+  }
+  const sort = (items: OutlineItem[]) => {
+    items.sort((a, b) => a.position - b.position || (a.kind === b.kind ? a.id - b.id : a.kind === 'lesson' ? -1 : 1));
+    for (const i of items) if (i.kind === 'section') sort(i.items);
+  };
+  // Lessons outside any section first, then sections in order.
+  const loose = root.filter((i) => i.kind === 'lesson');
+  const tops = root.filter((i) => i.kind === 'section');
+  sort(loose);
+  sort(tops);
+  const count = (s: OutlineSection): [number, number] => {
+    let n = 0, d2 = 0;
+    for (const i of s.items) {
+      if (i.kind === 'lesson') { n++; if (i.done) d2++; }
+      else { const [a, b] = count(i); n += a; d2 += b; }
+    }
+    s.lessons = n; s.done = d2;
+    return [n, d2];
+  };
+  tops.forEach((s) => count(s as OutlineSection));
+  const tree = [...loose, ...tops];
+  const flat: OutlineLesson[] = [];
+  const walk = (items: OutlineItem[]) => items.forEach((i) => (i.kind === 'lesson' ? flat.push(i) : walk(i.items)));
+  walk(tree);
+  return { tree, lessons: flat, sections: [...nodes.values()] };
+}
+
+/** Published lessons of a course in reading order, with this user's progress. */
 export async function lessonsFor(courseId: number, cid: number) {
-  const { results } = await db()
-    .prepare(
-      `SELECT l.id, l.slug, coalesce(l.published_title, l.title) AS title, l.position,
-        (SELECT completed_at FROM progress p WHERE p.lesson_id = l.id AND p.cid = ?2) AS done,
-        (SELECT max(score * 100 / max(total, 1)) FROM quiz_attempts q WHERE q.lesson_id = l.id AND q.cid = ?2) AS best
-       FROM lessons l WHERE l.course_id = ?1 AND l.published_blocks IS NOT NULL ORDER BY l.position, l.id`,
-    )
-    .bind(courseId, cid)
-    .all<{ id: number; slug: string; title: string; position: number; done: number | null; best: number | null }>();
-  return results;
+  return (await outline(courseId, cid)).lessons;
 }
 
 export async function lessonBySlug(courseId: number, slug: string) {

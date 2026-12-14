@@ -1,0 +1,211 @@
+---
+/** The course outline in Edit courses: sections, subsections and lessons, each movable. Renders itself for deeper levels. */
+import type { OutlineItem, SectionRow } from '../server/courses';
+import { fmtDate } from '../server/courses';
+interface Props {
+  items: OutlineItem[];
+  courseId: number;
+  sections: { id: number; label: string }[];
+  depth?: number;
+}
+const { items, courseId, sections, depth = 0 } = Astro.props;
+const STATE = { draft: 'Draft', published: 'Published', changed: 'Published, with unpublished changes' };
+const hidden = (action: string, extra: Record<string, string | number> = {}) =>
+  Object.entries({ action, id: courseId, ...extra })
+    .map(([k, v]) => `<input type="hidden" name="${k}" value="${String(v).replace(/"/g, '&quot;')}">`)
+    .join('');
+---
+
+<ol class={`ao d${depth}`}>
+  {
+    items.map((it, i) => {
+      // At the top level lessons and sections move in separate lists; inside a section they mix.
+      const first = i === 0 || (depth === 0 && items[i - 1].kind !== it.kind);
+      const last = i === items.length - 1 || (depth === 0 && items[i + 1].kind !== it.kind);
+      const mv = (
+        <span class="mv">
+          {(['up', 'down'] as const).map((d) => (
+            <form method="post">
+              <Fragment set:html={hidden('move', { kind: it.kind, item: it.id, dir: d })} />
+              <button class="icon" type="submit" disabled={d === 'up' ? first : last} aria-label={`Move ${it.title} ${d}`}>
+                {d === 'up' ? '↑' : '↓'}
+              </button>
+            </form>
+          ))}
+        </span>
+      );
+      return it.kind === 'lesson' ? (
+        <li class="al">
+          <div>
+            <a href={`/admin/lessons/${it.id}/`}><b>{it.title}</b></a>
+            <p class="small muted">
+              <span class={`st ${it.state}`}>{STATE[it.state]}</span> · edited {fmtDate(it.updated_at)}
+            </p>
+          </div>
+          <form method="post" class="moveto">
+            <Fragment set:html={hidden('set-section', { lesson: it.id })} />
+            <select name="section" aria-label={`Section for ${it.title}`} onchange="this.form.submit()">
+              <option value="">No section</option>
+              {sections.map((s) => <option value={s.id} selected={s.id === it.section_id}>{s.label}</option>)}
+            </select>
+          </form>
+          {mv}
+        </li>
+      ) : (
+        <li class={`as as${depth}`}>
+          <div class="ash">
+            <details class="ren">
+              <summary><b class="stt">{it.title}</b></summary>
+              <form method="post" class="inline">
+                <Fragment set:html={hidden('rename-section', { section: it.id })} />
+                <input name="title" type="text" value={it.title} aria-label="Section title" required />
+                <button class="btn btn-quiet btn-small" type="submit">Rename</button>
+              </form>
+            </details>
+            <span class="data small muted">{it.lessons} lessons</span>
+            <details class="add">
+              <summary class="linkish small">+ Add</summary>
+              <div class="addbox">
+                <form method="post" class="inline">
+                  <Fragment set:html={hidden('create-lesson', { section: it.id })} />
+                  <input name="title" type="text" placeholder="Lesson title" aria-label="Lesson title" required />
+                  <button class="btn btn-quiet btn-small" type="submit">Add lesson</button>
+                </form>
+                {depth === 0 && (
+                  <form method="post" class="inline">
+                    <Fragment set:html={hidden('create-section', { parent: it.id })} />
+                    <input name="title" type="text" placeholder="Subsection title" aria-label="Subsection title" required />
+                    <button class="btn btn-quiet btn-small" type="submit">Add subsection</button>
+                  </form>
+                )}
+              </div>
+            </details>
+            <form method="post" onsubmit="return confirm('Remove this section? Its lessons and subsections move up a level; nothing is deleted.')">
+              <Fragment set:html={hidden('delete-section', { section: it.id })} />
+              <button class="linkish small danger" type="submit">Remove</button>
+            </form>
+            {mv}
+          </div>
+          {it.items.length ? <Astro.self items={it.items} courseId={courseId} sections={sections} depth={depth + 1} /> : <p class="small muted emptysec">Empty section.</p>}
+        </li>
+      );
+    })
+  }
+</ol>
+
+<style>
+  .ao {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .d1,
+  .d2 {
+    margin-left: 1.1rem;
+    padding-left: 0.9rem;
+    border-left: 2px solid var(--rule);
+  }
+  .al {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    gap: 0.8rem;
+    align-items: center;
+    padding: 0.6rem 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .al a {
+    text-decoration: none;
+  }
+  .al a:hover {
+    color: var(--magenta);
+  }
+  .as {
+    margin-top: 0.9rem;
+  }
+  .ash {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1rem;
+    align-items: center;
+    padding: 0.55rem 0.7rem;
+    background: #fff;
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+  }
+  .as1 > .ash {
+    background: var(--paper);
+  }
+  .ren {
+    flex: 1;
+    min-width: 12rem;
+  }
+  .ren summary {
+    cursor: pointer;
+    list-style: none;
+  }
+  .ren summary::-webkit-details-marker,
+  .add summary::-webkit-details-marker {
+    display: none;
+  }
+  .stt {
+    font-family: var(--font-display);
+    font-size: var(--step-0);
+  }
+  .as0 > .ash .stt {
+    font-size: var(--step-1);
+  }
+  .add summary {
+    list-style: none;
+    cursor: pointer;
+  }
+  .addbox {
+    display: grid;
+    gap: 0.4rem;
+    margin-top: 0.4rem;
+  }
+  .inline {
+    display: flex;
+    gap: 0.4rem;
+    margin-top: 0.4rem;
+  }
+  .inline input {
+    min-width: 12rem;
+  }
+  .moveto select {
+    max-width: 13rem;
+    font-size: 0.8rem !important;
+    padding: 0.25rem 0.4rem !important;
+  }
+  .mv {
+    display: flex;
+    gap: 0.3rem;
+  }
+  .mv form {
+    display: inline;
+  }
+  .icon {
+    width: 2rem;
+    height: 2rem;
+    border: 1px solid var(--rule-strong);
+    background: #fff;
+    border-radius: 3px;
+    cursor: pointer;
+    color: var(--ink);
+  }
+  .icon:disabled {
+    opacity: 0.3;
+    cursor: default;
+  }
+  .st.draft {
+    color: #8a5a00;
+  }
+  .st.published {
+    color: #2f7d4f;
+  }
+  .st.changed {
+    color: var(--magenta);
+  }
+  .emptysec {
+    padding: 0.5rem 0 0 1.2rem;
+  }
+</style>

@@ -3,7 +3,8 @@ import Base from '../../layouts/Base.astro';
 import AppBar from '../../components/AppBar.astro';
 import '../../styles/app.css';
 import { db, now } from '../../server/db';
-import { allCourses, slugify, fmtDate, type Course } from '../../server/courses';
+import { allCourses, slugify, outline, type Course, type OutlineItem } from '../../server/courses';
+import AdminOutline from '../../components/AdminOutline.astro';
 import { TRAININGS } from '../../server/trainings';
 export const prerender = false;
 
@@ -55,53 +56,99 @@ if (Astro.request.method === 'POST') {
       return Astro.redirect(`/admin/courses/?c=${id}&saved=1`);
     }
   } else if (action === 'delete-course') {
-    const n = await db().prepare('SELECT count(*) n FROM lessons WHERE course_id = ?').bind(id).first<{ n: number }>();
-    if (n && n.n > 0) err = 'Delete or move the lessons first. A course with lessons can’t be deleted.';
-    else {
-      await db().prepare('DELETE FROM courses WHERE id = ?').bind(id).run();
-      return Astro.redirect('/admin/courses/');
+    // Deletes the course with its sections, lessons, their history and students' progress.
+    await db().prepare('DELETE FROM courses WHERE id = ?').bind(id).run();
+    return Astro.redirect('/admin/courses/');
+  } else {
+    const d = db();
+    const sec = Number(f.get('section')) || null;
+    const parent = Number(f.get('parent')) || null;
+    /** Next free position among the items directly inside a section (or the course root). */
+    const nextPos = async (sid: number | null) => {
+      const r = await d
+        .prepare(
+          `SELECT max(p) p FROM (SELECT max(position) p FROM lessons WHERE course_id = ?1 AND section_id IS ?2
+             UNION ALL SELECT max(position) FROM sections WHERE course_id = ?1 AND parent_id IS ?2)`,
+        )
+        .bind(id, sid)
+        .first<{ p: number | null }>();
+      return (r?.p ?? 0) + 1;
+    };
+    const own = async (table: 'sections' | 'lessons', x: number | null) =>
+      x === null || Boolean(await d.prepare(`SELECT 1 FROM ${table} WHERE id = ? AND course_id = ?`).bind(x, id).first());
+    if (!(await own('sections', sec)) || !(await own('sections', parent))) err = 'That section is not in this course.';
+    else if (action === 'create-lesson') {
+      const title = String(f.get('title') ?? '').trim() || 'Untitled lesson';
+      const slug = await freeSlug('lessons', slugify(title), id);
+      const r = await d
+        .prepare(`INSERT INTO lessons (course_id, section_id, slug, title, position, blocks, updated_by, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`)
+        .bind(id, sec, slug, title, await nextPos(sec), JSON.stringify([{ id: 'b1', type: 'text', md: '' }]), u.cid, now())
+        .first<{ id: number }>();
+      return Astro.redirect(`/admin/lessons/${r!.id}/`);
+    } else if (action === 'create-section') {
+      const title = String(f.get('title') ?? '').trim();
+      if (!title) err = 'Give the section a title.';
+      else {
+        await d.prepare('INSERT INTO sections (course_id, parent_id, title, position) VALUES (?, ?, ?, ?)').bind(id, parent, title.slice(0, 200), await nextPos(parent)).run();
+        return Astro.redirect(`/admin/courses/?c=${id}`);
+      }
+    } else if (action === 'rename-section') {
+      const title = String(f.get('title') ?? '').trim();
+      if (title) await d.prepare('UPDATE sections SET title = ? WHERE id = ? AND course_id = ?').bind(title.slice(0, 200), sec, id).run();
+      return Astro.redirect(`/admin/courses/?c=${id}`);
+    } else if (action === 'delete-section') {
+      // Nothing is deleted with it: lessons and subsections move up one level, to the end.
+      const s0 = await d.prepare('SELECT parent_id FROM sections WHERE id = ?').bind(sec).first<{ parent_id: number | null }>();
+      const up = s0?.parent_id ?? null;
+      let pos = await nextPos(up);
+      const { results: ls } = await d.prepare('SELECT id FROM lessons WHERE section_id = ? ORDER BY position, id').bind(sec).all<{ id: number }>();
+      const { results: ss } = await d.prepare('SELECT id FROM sections WHERE parent_id = ? ORDER BY position, id').bind(sec).all<{ id: number }>();
+      await d.batch([
+        ...ls.map((l) => d.prepare('UPDATE lessons SET section_id = ?, position = ? WHERE id = ?').bind(up, pos++, l.id)),
+        ...ss.map((x) => d.prepare('UPDATE sections SET parent_id = ?, position = ? WHERE id = ?').bind(up, pos++, x.id)),
+        d.prepare('DELETE FROM sections WHERE id = ?').bind(sec),
+      ]);
+      return Astro.redirect(`/admin/courses/?c=${id}`);
+    } else if (action === 'set-section') {
+      const lid = Number(f.get('lesson'));
+      if (await own('lessons', lid)) await d.prepare('UPDATE lessons SET section_id = ?, position = ? WHERE id = ?').bind(sec, await nextPos(sec), lid).run();
+      return Astro.redirect(`/admin/courses/?c=${id}`);
+    } else if (action === 'move') {
+      // Swap with the neighbour in the same list, then renumber that list.
+      const kind = String(f.get('kind')) === 'section' ? 'section' : 'lesson';
+      const item = Number(f.get('item'));
+      const dir = String(f.get('dir')) === 'up' ? -1 : 1;
+      const { tree } = await outline(id, u.cid, true);
+      const find = (items: OutlineItem[]): OutlineItem[] | null => {
+        if (items.some((x) => x.kind === kind && x.id === item)) return items;
+        for (const x of items) if (x.kind === 'section') { const r = find(x.items); if (r) return r; }
+        return null;
+      };
+      // At the top level, lessons without a section and sections are two separate lists; inside a section they mix.
+      const list = find(tree) ?? [];
+      const sibs = list === tree ? list.filter((x) => x.kind === kind) : [...list];
+      const i = sibs.findIndex((x) => x.kind === kind && x.id === item);
+      const j = i + dir;
+      if (i >= 0 && j >= 0 && j < sibs.length) {
+        [sibs[i], sibs[j]] = [sibs[j], sibs[i]];
+        await d.batch(sibs.map((x, k) => d.prepare(`UPDATE ${x.kind === 'section' ? 'sections' : 'lessons'} SET position = ? WHERE id = ?`).bind(k + 1, x.id)));
+      }
+      return Astro.redirect(`/admin/courses/?c=${id}`);
     }
-  } else if (action === 'create-lesson') {
-    const title = String(f.get('title') ?? '').trim() || 'Untitled lesson';
-    const slug = await freeSlug('lessons', slugify(title), id);
-    const pos = await db().prepare('SELECT coalesce(max(position), 0) + 1 p FROM lessons WHERE course_id = ?').bind(id).first<{ p: number }>();
-    const r = await db()
-      .prepare(
-        `INSERT INTO lessons (course_id, slug, title, position, blocks, updated_by, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-      )
-      .bind(id, slug, title, pos!.p, JSON.stringify([{ id: 'b1', type: 'text', md: '' }]), u.cid, now())
-      .first<{ id: number }>();
-    return Astro.redirect(`/admin/lessons/${r!.id}/`);
-  } else if (action === 'move-lesson') {
-    const lid = Number(f.get('lesson'));
-    const dir = String(f.get('dir')) === 'up' ? -1 : 1;
-    const { results } = await db().prepare('SELECT id FROM lessons WHERE course_id = ? ORDER BY position, id').bind(id).all<{ id: number }>();
-    const ids = results.map((r) => r.id);
-    const i = ids.indexOf(lid);
-    const j = i + dir;
-    if (i >= 0 && j >= 0 && j < ids.length) {
-      [ids[i], ids[j]] = [ids[j], ids[i]];
-      await db().batch(ids.map((x, k) => db().prepare('UPDATE lessons SET position = ? WHERE id = ?').bind(k + 1, x)));
-    }
-    return Astro.redirect(`/admin/courses/?c=${id}`);
   }
 }
 
 const courses = await allCourses();
 const course: Course | undefined = courses.find((c) => c.id === sel);
-const { results: lessons } = course
-  ? await db()
-      .prepare(
-        `SELECT id, slug, title, position, updated_at, published_at,
-          CASE WHEN published_blocks IS NULL THEN 'draft'
-               WHEN published_blocks = blocks AND published_title = title THEN 'published'
-               ELSE 'changed' END AS state
-         FROM lessons WHERE course_id = ? ORDER BY position, id`,
-      )
-      .bind(course.id)
-      .all<{ id: number; slug: string; title: string; updated_at: number; published_at: number | null; state: 'draft' | 'published' | 'changed' }>()
-  : { results: [] };
-const STATE = { draft: 'Draft: not visible to students', published: 'Published', changed: 'Published, with unpublished changes' };
+const ol = course ? await outline(course.id, u.cid, true) : null;
+const lessons = ol?.lessons ?? [];
+const sectionOptions = (ol?.sections ?? [])
+  .filter((x) => !x.parent_id)
+  .sort((a, b) => a.position - b.position)
+  .flatMap((top) => [
+    { id: top.id, label: top.title },
+    ...(ol?.sections ?? []).filter((x) => x.parent_id === top.id).sort((a, b) => a.position - b.position).map((x) => ({ id: x.id, label: `— ${x.title}` })),
+  ]);
 ---
 
 <Base title="Edit courses · Echo Sierra">
@@ -188,56 +235,33 @@ const STATE = { draft: 'Draft: not visible to students', published: 'Published',
               </div>
 
               <div class="lhead">
-                <h2 class="h">Lessons</h2>
-                <form method="post" class="newlesson">
-                  <input type="hidden" name="action" value="create-lesson" />
-                  <input type="hidden" name="id" value={course.id} />
-                  <input name="title" type="text" placeholder="New lesson title" aria-label="New lesson title" />
-                  <button class="btn btn-primary btn-small" type="submit">+ Add lesson</button>
-                </form>
+                <h2 class="h">Contents</h2>
+                <div class="newbar">
+                  <form method="post" class="newlesson">
+                    <input type="hidden" name="action" value="create-section" />
+                    <input type="hidden" name="id" value={course.id} />
+                    <input name="title" type="text" placeholder="New section title" aria-label="New section title" required />
+                    <button class="btn btn-quiet btn-small" type="submit">+ Section</button>
+                  </form>
+                  <form method="post" class="newlesson">
+                    <input type="hidden" name="action" value="create-lesson" />
+                    <input type="hidden" name="id" value={course.id} />
+                    <input name="title" type="text" placeholder="New lesson title" aria-label="New lesson title" />
+                    <button class="btn btn-primary btn-small" type="submit">+ Lesson</button>
+                  </form>
+                </div>
               </div>
-              {lessons.length === 0 ? (
-                <div class="empty"><p>No lessons yet. Add the first one above.</p></div>
+              {(ol?.tree.length ?? 0) === 0 ? (
+                <div class="empty"><p>Nothing here yet. Add a section or a lesson above.</p></div>
               ) : (
-                <ol class="llist">
-                  {lessons.map((l, i) => (
-                    <li>
-                      <span class="n data">{i + 1}</span>
-                      <div>
-                        <a href={`/admin/lessons/${l.id}/`}><b>{l.title}</b></a>
-                        <p class="small muted">
-                          <span class={`st ${l.state}`}>{STATE[l.state]}</span> · edited {fmtDate(l.updated_at)}
-                        </p>
-                      </div>
-                      <div class="mv">
-                        {(['up', 'down'] as const).map((d) => (
-                          <form method="post">
-                            <input type="hidden" name="action" value="move-lesson" />
-                            <input type="hidden" name="id" value={course.id} />
-                            <input type="hidden" name="lesson" value={l.id} />
-                            <input type="hidden" name="dir" value={d} />
-                            <button
-                              class="icon"
-                              type="submit"
-                              disabled={(d === 'up' && i === 0) || (d === 'down' && i === lessons.length - 1)}
-                              aria-label={`Move ${l.title} ${d}`}
-                            >
-                              {d === 'up' ? '↑' : '↓'}
-                            </button>
-                          </form>
-                        ))}
-                      </div>
-                    </li>
-                  ))}
-                </ol>
+                <AdminOutline items={ol!.tree} courseId={course.id} sections={sectionOptions} />
               )}
-              {lessons.length === 0 && (
-                <form method="post" class="del" onsubmit="return confirm('Delete this course?')">
-                  <input type="hidden" name="action" value="delete-course" />
-                  <input type="hidden" name="id" value={course.id} />
-                  <button class="linkish danger small" type="submit">Delete this course</button>
-                </form>
-              )}
+              <p class="small muted">Lessons without a section come first. Use “+ Add” on a section to put a lesson or subsection in it, or the menu next to a lesson to move it.</p>
+              <form method="post" class="del" onsubmit={`return confirm('Delete the course “${course.title.replace(/'/g, '')}” with all its ${lessons.length} lessons, their history and students’ progress? This can’t be undone.')`}>
+                <input type="hidden" name="action" value="delete-course" />
+                <input type="hidden" name="id" value={course.id} />
+                <button class="linkish danger small" type="submit">Delete this course</button>
+              </form>
             </>
           )
         }
@@ -377,8 +401,13 @@ const STATE = { draft: 'Draft: not visible to students', published: 'Published',
     display: flex;
     gap: 0.5rem;
   }
+  .newbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
   .newlesson input {
-    width: 16rem;
+    width: 13rem;
   }
   .llist {
     list-style: none;

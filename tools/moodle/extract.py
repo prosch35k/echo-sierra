@@ -88,6 +88,8 @@ for sid, t in sec_title.items():
     children.setdefault(t, []).append(sid)
 
 def walk(sid, seen):
+    """Items of a section in Moodle's order: pages/lessons, and subsections with their own items."""
+    out = []
     for a in acts:
         if a['sectionid'] != sid:
             continue
@@ -95,24 +97,30 @@ def walk(sid, seen):
             for csid in children.get(a['title'], []):
                 if csid != sid and csid not in seen:
                     seen.add(csid)
-                    yield from walk(csid, seen)
+                    out.append({'type': 'section', 'title': a['title'], 'items': walk(csid, seen)})
         elif a['modulename'] in ('page', 'lesson'):
-            yield page_of(a)
+            out.append({'type': 'lesson', **page_of(a)})
+    return out
 
 sub_ids = {csid for a in acts if a['modulename'] == 'subsection' for csid in children.get(a['title'], [])}
-courses = []
 order = []
 for a in acts:
     if a['sectionid'] not in order:
         order.append(a['sectionid'])
+sections = []
 for sid in order:
     if sid in sub_ids or sec_title.get(sid) in skip:
         continue
-    lessons = list(walk(sid, {sid}))
-    if not lessons:
-        continue
-    courses.append({'title': sec_title[sid], 'summary': section_summary(sid)[:300], 'lessons': lessons})
+    items = walk(sid, {sid})
+    if items:
+        sections.append({'type': 'section', 'title': sec_title[sid], 'items': items})
 
-out.write_text(json.dumps({'courses': courses}, ensure_ascii=False, indent=1))
-for c in courses:
-    print(f"{c['title']}: {len(c['lessons'])} lessons, {sum(len(l['files']) for l in c['lessons'])} files")
+info = ET.parse(root / 'moodle_backup.xml').getroot().find('information')
+title = info.findtext('original_course_fullname') or 'Imported course'
+out.write_text(json.dumps({'course': {'title': title, 'items': sections}}, ensure_ascii=False, indent=1))
+
+def count(items):
+    return sum(1 if i['type'] == 'lesson' else count(i['items']) for i in items)
+print(f"{title}: {len(sections)} sections, {count(sections)} lessons")
+for s in sections:
+    print(f"  {s['title']}: {count(s['items'])} lessons")

@@ -62,23 +62,22 @@ function tidy(doc) {
   return { ...doc, content: c.length ? c : [{ type: 'paragraph' }] };
 }
 
-const courses = src.courses.map((c, ci) => ({
-  title: c.title.replace(/^\d+\.\s*/, ''),
-  summary: c.summary,
-  training,
-  position: ci + 1,
-  lessons: c.lessons.map((l) => {
-    const doc = tidy(cleanDoc(generateJSON(prepare(l.html, l.files), EXT)));
-    return { title: l.title, blocks: [{ id: 'b1', type: 'text', md: '', doc }] };
-  }),
-}));
+const convert = (items) =>
+  items.map((it) =>
+    it.type === 'section'
+      ? { type: 'section', title: it.title, items: convert(it.items) }
+      : { type: 'lesson', title: it.title, blocks: [{ id: 'b1', type: 'text', md: '', doc: tidy(cleanDoc(generateJSON(prepare(it.html, it.files), EXT))) }] },
+  );
+const title = process.argv.includes('--title') ? process.argv[process.argv.indexOf('--title') + 1] : src.course.title;
+const courses = [{ title, summary: '', training, position: 1, items: convert(src.course.items) }];
+const countL = (items) => items.reduce((a, i) => a + (i.type === 'lesson' ? 1 : countL(i.items)), 0);
 
-const bundle = { format: 'echo-sierra-courses', version: 1, source: 'Moodle backup', courses };
+const bundle = { format: 'echo-sierra-courses', version: 2, source: 'Moodle backup', courses };
 const zip = { 'courses.json': strToU8(JSON.stringify(bundle)) };
 for (const [k, v] of Object.entries(media)) zip[k] = new Uint8Array(v);
 writeFileSync(outZip, zipSync(zip, { level: 6 }));
 
-const n = courses.reduce((a, c) => a + c.lessons.length, 0);
+const n = countL(courses[0].items);
 console.log(`${courses.length} courses, ${n} lessons, ${report.images} images`);
 if (report.droppedFiles.size) console.log('Non-image files left out (links kept as text):', [...report.droppedFiles].join(', '));
 if (report.bigImages.length) console.log('Images over 10 MB left out:', report.bigImages.join(', '));

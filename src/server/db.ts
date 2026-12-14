@@ -98,6 +98,18 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX login_failures_ip ON login_failures(ip, at);
   `,
+  // 3: sections and subsections inside a course
+  `
+  CREATE TABLE sections (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    course_id INTEGER NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+    parent_id INTEGER REFERENCES sections(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    position INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE INDEX sections_course ON sections(course_id);
+  ALTER TABLE lessons ADD COLUMN section_id INTEGER REFERENCES sections(id) ON DELETE SET NULL
+  `,
 ];
 
 let ready: Promise<void> | null = null;

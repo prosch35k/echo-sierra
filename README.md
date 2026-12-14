@@ -9,7 +9,7 @@ This repository is the website: public pages, the **Courses** section that repla
 Everything here is behind "Log in with VATSIM".
 
 **Training staff**
-- **Edit courses** (`/admin/courses/`): create courses, each for one training (S1, S2, T2 APS, …) or for everyone, and add lessons.
+- **Edit courses** (`/admin/courses/`): create courses, each for one training (S1, S2, T2 APS, …) or for everyone. Organise each course into sections and subsections, and add lessons to them; move things with the arrows and the section menu next to each lesson.
 - **Lesson editor**: build a lesson from blocks: text, note box, image, video (YouTube or Vimeo), quiz and simulator exercise. Changes save themselves as a draft every few seconds. Students see nothing until you press **Publish**, and keep seeing the last published version while you work on the next. **Preview** shows the draft as a student would see it. Every published version is kept and can be restored.
 - **People** (`/admin/people/`): everyone who has logged in. Set each person's role (student, mentor, training staff) and, for students, their training. The training decides which courses a student sees.
 
@@ -56,12 +56,12 @@ Lesson content is not in the code: it's written in the lesson editor and stored 
 
 ## Importing from Moodle
 
-A Moodle course backup (.mbz) can be turned into Echo Sierra courses: one course per top-level Moodle section, its pages (and Moodle "lessons") as lessons in order, images included. Quizzes, books and the Archive/WIP sections are left out.
+A Moodle course backup (.mbz) can be turned into one Echo Sierra course with the same sections and subsections, its pages (and Moodle "lessons") as lessons in order, images included. Quizzes, books and the Archive/WIP sections are left out.
 
 ```sh
 mkdir mbz && tar -xzf backup.mbz -C mbz
 python3 tools/moodle/extract.py mbz moodle.json
-node --experimental-strip-types tools/moodle/convert.mjs moodle.json mbz courses.zip --training S1
+node --experimental-strip-types tools/moodle/convert.mjs moodle.json mbz courses.zip --training S1 --title "S1 Rating"
 ```
 
 Then, on the site: **Edit courses → Import courses**, choose `courses.zip`, and press Import. Lessons arrive as drafts unless you tick "Publish the lessons straight away". Images that lived on other websites become links marked "[Image: …]"; re-upload them in the editor.

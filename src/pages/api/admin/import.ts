@@ -6,7 +6,11 @@ import { TRAININGS } from '../../../server/trainings';
 import { body, handle, json, need } from '../../../server/http';
 export const prerender = false;
 
-type In = { title: string; summary?: string; training?: string; position?: number; lessons: { title: string; blocks: unknown }[] };
+type LessonIn = { type?: 'lesson'; title: string; blocks: unknown };
+type SectionIn = { type: 'section'; title: string; items: ItemIn[] };
+type ItemIn = LessonIn | SectionIn;
+/** Version 1 files have a flat `lessons` list; version 2 a tree of sections and lessons in `items`. */
+type In = { title: string; summary?: string; training?: string; position?: number; lessons?: LessonIn[]; items?: ItemIn[] };
 
 /** Create courses and lessons from an import file (see tools/moodle). Training staff only. */
 export const POST: APIRoute = ({ request, locals }) =>
@@ -27,24 +31,39 @@ export const POST: APIRoute = ({ request, locals }) =>
         .bind(slug, title, training, String(c.summary ?? '').slice(0, 1000), Number(c.position) || 0, t)
         .first<{ id: number }>();
       const used = new Set<string>();
-      const stmts = [];
-      for (const [i, l] of (Array.isArray(c.lessons) ? c.lessons : []).slice(0, 300).entries()) {
-        const lt = String(l.title ?? '').trim().slice(0, 200) || `Lesson ${i + 1}`;
+      const stmts: D1PreparedStatement[] = [];
+      let count = 0;
+      const addLesson = (l: LessonIn, sectionId: number | null, pos: number) => {
+        const lt = String(l.title ?? '').trim().slice(0, 200) || `Lesson ${count + 1}`;
         let ls = slugify(lt);
         for (let k = 2; used.has(ls); k++) ls = `${slugify(lt)}-${k}`;
         used.add(ls);
         const blocks = JSON.stringify(cleanBlocks(l.blocks));
+        count++;
         stmts.push(
           d
             .prepare(
-              `INSERT INTO lessons (course_id, slug, title, position, blocks, published_title, published_blocks, updated_by, updated_at, published_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              `INSERT INTO lessons (course_id, section_id, slug, title, position, blocks, published_title, published_blocks, updated_by, updated_at, published_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             )
-            .bind(row!.id, ls, lt, i + 1, blocks, b.publish ? lt : null, b.publish ? blocks : null, u.cid, t, b.publish ? t : null),
+            .bind(row!.id, sectionId, ls, lt, pos, blocks, b.publish ? lt : null, b.publish ? blocks : null, u.cid, t, b.publish ? t : null),
         );
-      }
+      };
+      const addItems = async (items: ItemIn[], sectionId: number | null, depth: number) => {
+        for (const [i, it] of items.slice(0, 300).entries()) {
+          if (count >= 500) return;
+          if (it.type === 'section' && depth < 3) {
+            const sec = await d
+              .prepare('INSERT INTO sections (course_id, parent_id, title, position) VALUES (?, ?, ?, ?) RETURNING id')
+              .bind(row!.id, sectionId, String(it.title ?? '').trim().slice(0, 200) || 'Section', i + 1)
+              .first<{ id: number }>();
+            await addItems(Array.isArray(it.items) ? it.items : [], sec!.id, depth + 1);
+          } else if (it.type !== 'section') addLesson(it as LessonIn, sectionId, i + 1);
+        }
+      };
+      await addItems(Array.isArray(c.items) ? c.items : Array.isArray(c.lessons) ? c.lessons : [], null, 0);
       for (let i = 0; i < stmts.length; i += 50) await d.batch(stmts.slice(i, i + 50));
-      made.push({ id: row!.id, title, lessons: stmts.length });
+      made.push({ id: row!.id, title, lessons: count });
     }
     return json({ ok: true, courses: made });
   });
