@@ -71,7 +71,7 @@ Open http://localhost:4321 and go to **Courses**. `dev:test` adds a **Test login
 - **Database**: Cloudflare D1 (SQLite), binding `DB`. Schema and upgrades are in `src/server/db.ts`.
 - **Images** uploaded in lessons: Workers KV, binding `LESSON_MEDIA` (free plan, up to 10 MB per image), served to logged-in users at `/media/…`.
 - **Login**: VATSIM Connect (OAuth 2), `src/server/vatsim.ts`. Sessions are random ids in an HttpOnly cookie, `src/server/auth.ts`.
-- **Lesson blocks** and the Markdown used in text blocks: `src/server/blocks.ts`. Raw HTML in lessons is shown as text, not run.
+- **Lesson editor**: text blocks use a what-you-see-is-what-you-get editor (Tiptap) and are saved as Markdown. Blocks and the Markdown rendering: `src/server/blocks.ts`. Raw HTML in lessons is shown as text, not run.
 - Settings and bindings: `cloudflare.config.ts`. Deploys: `.github/workflows/deploy.yml`, using Cloudflare's `cf` CLI.
 - **Simulator**: a built copy in `public/sim/`. To update it, run `npm run build` in `echo-sierra-sim` and copy its `dist/` folder over `public/sim/`. Scenario ids for exercises are listed in `SCENARIOS` in `src/server/blocks.ts`.
 - Fonts are self-hosted: Familjen Grotesk and Inter.

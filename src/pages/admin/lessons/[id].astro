@@ -83,7 +83,7 @@ const state = {
         <section class="panel help">
           <h2 class="h">Writing text</h2>
           <p class="small muted">
-            Text blocks use simple formatting: <code>## Heading</code>, <code>**bold**</code>, <code>*italic*</code>, <code>- list</code>, <code>[link](https://…)</code>. The buttons above each text box add it for you, and Preview shows the result.
+            Text looks the way students will see it. Use the buttons above each text box, or shortcuts: <code>Ctrl+B</code> bold, <code>Ctrl+I</code> italic. Typing <code>## </code> at the start of a line makes a heading and <code>- </code> a list. Pasting from Word or Google Docs keeps headings, lists and links.
           </p>
         </section>
         <button class="linkish danger small" type="button" id="delete">Delete this lesson</button>
@@ -94,7 +94,11 @@ const state = {
 </Base>
 
 <script>
-  import { markdown, videoEmbed } from '../../../server/blocks';
+  import { videoEmbed } from '../../../server/blocks';
+  import { Editor } from '@tiptap/core';
+  import StarterKit from '@tiptap/starter-kit';
+  import { Markdown } from '@tiptap/markdown';
+  import { TableKit } from '@tiptap/extension-table';
 
   type Q = { q: string; options: string[]; correct: number; explain: string };
   type B =
@@ -222,21 +226,110 @@ const state = {
       .join('')}</div>`;
   }
 
+  // Rich text: what you see is what students get. Stored as Markdown, so lessons stay safe and portable.
   const TOOLS: [string, string, string][] = [
-    ['B', 'Bold', '**|**'],
-    ['I', 'Italic', '*|*'],
-    ['H2', 'Heading', '\n## |\n'],
-    ['H3', 'Subheading', '\n### |\n'],
-    ['•', 'Bullet list', '\n- |'],
-    ['1.', 'Numbered list', '\n1. |'],
-    ['Link', 'Link', '[|](https://)'],
-    ['Table', 'Table', '\n| Column | Column |\n| --- | --- |\n| | |\n'],
+    ['bold', 'B', 'Bold (Ctrl+B)'],
+    ['italic', 'I', 'Italic (Ctrl+I)'],
+    ['h2', 'H2', 'Heading'],
+    ['h3', 'H3', 'Subheading'],
+    ['bullet', '• List', 'Bullet list'],
+    ['ordered', '1. List', 'Numbered list'],
+    ['quote', '❝', 'Quote'],
+    ['link', 'Link', 'Add or change a link'],
+    ['table', 'Table', 'Insert a table'],
+    ['undo', '↶', 'Undo (Ctrl+Z)'],
+    ['redo', '↷', 'Redo (Ctrl+Y)'],
   ];
-  const mdEditor = (b: { id: string; md: string }, rows = 8, ph = 'Write here…') => `
-    <div class="mdtools">${TOOLS.map(([l, t, s]) => `<button type="button" title="${t}" data-tool="${esc(s)}">${l}</button>`).join('')}
-      <button type="button" class="pv" data-pv>Preview</button></div>
-    <textarea data-f="md" rows="${rows}" placeholder="${ph}">${esc(b.md)}</textarea>
-    <div class="mdpreview prose" hidden></div>`;
+  const TABLE_TOOLS: [string, string][] = [
+    ['row', '+ Row'],
+    ['col', '+ Column'],
+    ['delrow', '− Row'],
+    ['delcol', '− Column'],
+    ['deltable', 'Delete table'],
+  ];
+  const mdEditor = (_b: { id: string; md: string }, rows = 8, ph = 'Write here…') => `
+    <div class="mdtools" role="toolbar" aria-label="Formatting">${TOOLS.map(([k, l, t]) => `<button type="button" title="${t}" aria-label="${t}" data-cmd="${k}">${l}</button>`).join('')}
+      <span class="ttools" hidden>${TABLE_TOOLS.map(([k, l]) => `<button type="button" data-cmd="${k}">${l}</button>`).join('')}</span></div>
+    <div class="wys prose" data-rows="${rows}" data-ph="${esc(ph)}"></div>`;
+
+  const editors = new Map<string, Editor>();
+  function destroyEditors(root: ParentNode = document) {
+    root.querySelectorAll<HTMLElement>('.blk').forEach((sec) => {
+      const id = blocks[Number(sec.dataset.i)]?.id;
+      if (id && editors.has(id)) {
+        editors.get(id)!.destroy();
+        editors.delete(id);
+      }
+    });
+  }
+  function mountEditor(sec: HTMLElement, b: { id: string; md: string }) {
+    const el = sec.querySelector<HTMLElement>('.wys');
+    if (!el) return;
+    const ed = new Editor({
+      element: el,
+      extensions: [StarterKit.configure({ underline: false, link: { openOnClick: false, autolink: true } }), TableKit.configure({ table: { resizable: false } }), Markdown],
+      content: b.md,
+      contentType: 'markdown',
+      editorProps: { attributes: { 'aria-label': 'Text', 'data-placeholder': el.dataset.ph ?? '', style: `min-height:${Number(el.dataset.rows) * 1.65}em` } },
+    });
+    editors.set(b.id, ed);
+    const tools = sec.querySelector<HTMLElement>('.mdtools')!;
+    const sync = () => {
+      const on: Record<string, boolean> = {
+        bold: ed.isActive('bold'),
+        italic: ed.isActive('italic'),
+        h2: ed.isActive('heading', { level: 2 }),
+        h3: ed.isActive('heading', { level: 3 }),
+        bullet: ed.isActive('bulletList'),
+        ordered: ed.isActive('orderedList'),
+        quote: ed.isActive('blockquote'),
+        link: ed.isActive('link'),
+      };
+      tools.querySelectorAll<HTMLButtonElement>('[data-cmd]').forEach((x) => x.classList.toggle('on', Boolean(on[x.dataset.cmd!])));
+      (tools.querySelector('.ttools') as HTMLElement).hidden = !ed.isActive('table');
+      el.classList.toggle('empty', ed.isEmpty);
+    };
+    ed.on('selectionUpdate', sync);
+    ed.on('transaction', sync);
+    ed.on('update', () => {
+      b.md = ed.isEmpty ? '' : ed.getMarkdown();
+      touch();
+    });
+    sync();
+    tools.querySelectorAll<HTMLButtonElement>('[data-cmd]').forEach((x) => {
+      x.onmousedown = (e) => e.preventDefault(); // keep the text selection
+      x.onclick = () => {
+        const c = ed.chain().focus();
+        switch (x.dataset.cmd) {
+          case 'bold': c.toggleBold().run(); break;
+          case 'italic': c.toggleItalic().run(); break;
+          case 'h2': c.toggleHeading({ level: 2 }).run(); break;
+          case 'h3': c.toggleHeading({ level: 3 }).run(); break;
+          case 'bullet': c.toggleBulletList().run(); break;
+          case 'ordered': c.toggleOrderedList().run(); break;
+          case 'quote': c.toggleBlockquote().run(); break;
+          case 'undo': c.undo().run(); break;
+          case 'redo': c.redo().run(); break;
+          case 'table': c.insertTable({ rows: 3, cols: 2, withHeaderRow: true }).run(); break;
+          case 'row': c.addRowAfter().run(); break;
+          case 'col': c.addColumnAfter().run(); break;
+          case 'delrow': c.deleteRow().run(); break;
+          case 'delcol': c.deleteColumn().run(); break;
+          case 'deltable': c.deleteTable().run(); break;
+          case 'link': {
+            const prev = (ed.getAttributes('link').href as string) ?? '';
+            const url = window.prompt('Link address (leave empty to remove the link)', prev || 'https://');
+            if (url === null) return;
+            if (!url.trim() || url.trim() === 'https://') c.extendMarkRange('link').unsetLink().run();
+            else if (!/^(https?:|mailto:|\/)/i.test(url.trim())) alert('Use a full address starting with https://');
+            else if (ed.state.selection.empty && !ed.isActive('link')) c.insertContent({ type: 'text', text: url.trim(), marks: [{ type: 'link', attrs: { href: url.trim() } }] }).run();
+            else c.extendMarkRange('link').setLink({ href: url.trim() }).run();
+            break;
+          }
+        }
+      };
+    });
+  }
 
   function body(b: B): string {
     switch (b.type) {
@@ -287,6 +380,7 @@ const state = {
 
   function renderBlocks() {
     const box = $('#blocks');
+    destroyEditors(box);
     box.innerHTML =
       blocks
         .map(
@@ -305,6 +399,7 @@ const state = {
   function rerenderBlock(i: number) {
     const sec = $(`.blk[data-i="${i}"]`);
     const bb = $('.bb', sec);
+    destroyEditors(bb.parentElement!.parentElement!);
     bb.innerHTML = body(blocks[i]);
     wireBlock(sec);
   }
@@ -317,7 +412,9 @@ const state = {
           blocks.splice(at, 0, NEW[btn.dataset.add as B['type']]());
           renderBlocks();
           touch();
-          $(`.blk[data-i="${at}"] textarea, .blk[data-i="${at}"] input`)?.focus();
+          const nb = blocks[at];
+          if (editors.has(nb.id)) editors.get(nb.id)!.commands.focus();
+          else $(`.blk[data-i="${at}"] textarea, .blk[data-i="${at}"] input`)?.focus();
         }),
     );
     document.querySelectorAll<HTMLElement>('.blk').forEach(wireBlock);
@@ -358,34 +455,8 @@ const state = {
         }
       });
     });
-    // Markdown toolbar + preview
-    const ta = sec.querySelector<HTMLTextAreaElement>('textarea[data-f="md"]');
-    if (ta) {
-      sec.querySelectorAll<HTMLButtonElement>('[data-tool]').forEach(
-        (t) =>
-          (t.onclick = () => {
-            const [pre, post = ''] = t.dataset.tool!.split('|');
-            const s = ta.selectionStart,
-              e = ta.selectionEnd;
-            const sel = ta.value.slice(s, e);
-            ta.setRangeText(pre + sel + post, s, e, 'end');
-            ta.focus();
-            if (!sel) ta.setSelectionRange(s + pre.length, s + pre.length);
-            ta.dispatchEvent(new Event('input'));
-          }),
-      );
-      const pv = $<HTMLButtonElement>('[data-pv]', sec);
-      const out = $<HTMLElement>('.mdpreview', sec);
-      pv.onclick = () => {
-        const on = out.hidden;
-        out.hidden = !on;
-        ta.hidden = on;
-        pv.textContent = on ? 'Edit' : 'Preview';
-        pv.classList.toggle('on', on);
-        sec.querySelectorAll<HTMLButtonElement>('[data-tool]').forEach((x) => (x.disabled = on));
-        if (on) out.innerHTML = markdown(ta.value) || '<p class="muted">Nothing written yet.</p>';
-      };
-    }
+    // Rich text editor
+    if (sec.querySelector('.wys')) mountEditor(sec, blocks[i] as any);
     // Image upload (button or drop)
     const up = sec.querySelector<HTMLInputElement>('[data-upload]');
     if (up) {
@@ -720,6 +791,76 @@ const state = {
   }
   :global(.mdtools button:disabled) {
     opacity: 0.35;
+  }
+  :global(.mdtools button.on) {
+    background: var(--ink);
+    color: var(--paper);
+    border-color: var(--ink);
+  }
+  :global(.ttools) {
+    display: inline-flex;
+    gap: 0.25rem;
+    padding-left: 0.5rem;
+    margin-left: 0.25rem;
+    border-left: 1px solid var(--rule);
+  }
+  :global(.ttools[hidden]) {
+    display: none;
+  }
+  :global(.wys) {
+    max-width: none;
+  }
+  :global(.wys .ProseMirror) {
+    border: 1px solid var(--rule-strong);
+    border-radius: 3px;
+    padding: 0.7rem 0.9rem;
+    background: #fff;
+    outline: none;
+  }
+  :global(.wys .ProseMirror:focus) {
+    border-color: var(--magenta);
+    box-shadow: 0 0 0 1px var(--magenta);
+  }
+  :global(.wys .ProseMirror > * + *) {
+    margin-top: 0.8em;
+  }
+  :global(.wys .ProseMirror h2:first-child),
+  :global(.wys .ProseMirror h3:first-child) {
+    margin-top: 0;
+  }
+  :global(.wys .ProseMirror) {
+    position: relative;
+  }
+  :global(.wys.empty .ProseMirror::before) {
+    content: attr(data-placeholder);
+    position: absolute;
+    left: 0.9rem;
+    top: 0.7rem;
+    color: var(--ink-3);
+    pointer-events: none;
+  }
+  :global(.wys .ProseMirror a) {
+    color: var(--magenta);
+  }
+  :global(.wys .ProseMirror table) {
+    border-collapse: collapse;
+  }
+  :global(.wys .ProseMirror td),
+  :global(.wys .ProseMirror th) {
+    border: 1px solid var(--rule);
+    padding: 0.35rem 0.6rem;
+    min-width: 4rem;
+    vertical-align: top;
+  }
+  :global(.wys .ProseMirror th) {
+    background: var(--paper-2);
+  }
+  :global(.wys .ProseMirror .selectedCell) {
+    background: var(--magenta-soft);
+  }
+  :global(.wys .ProseMirror td > p),
+  :global(.wys .ProseMirror th > p) {
+    margin: 0;
   }
   :global(.mdtools .pv) {
     margin-left: auto;

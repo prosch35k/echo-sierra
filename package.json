@@ -14,6 +14,11 @@
     "@astrojs/cloudflare": "^15.0.0",
     "@fontsource-variable/familjen-grotesk": "^5.3.1",
     "@fontsource-variable/inter": "^5.3.1",
+    "@tiptap/core": "^3.35.2",
+    "@tiptap/extension-table": "^3.35.2",
+    "@tiptap/markdown": "^3.35.2",
+    "@tiptap/pm": "^3.35.2",
+    "@tiptap/starter-kit": "^3.35.2",
     "astro": "^7.5.1",
     "marked": "^18.4.1"
   },
