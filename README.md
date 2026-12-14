@@ -25,7 +25,7 @@ The site needs a small server for logins and the database, so it runs on Cloudfl
 
 1. **Code on GitHub.** Put this folder in a GitHub repository, on the `main` branch.
 2. **Cloudflare account.** Sign up at dash.cloudflare.com, ideally with an account VATSCA owns or shares. Open **Workers & Pages** once so Cloudflare sets up your `workers.dev` address. Copy your **Account ID** (shown on the account home page, or in the address bar).
-3. **API token.** **My Profile → API Tokens → Create Token**, template **Edit Cloudflare Workers**. Make sure it includes **D1: Edit** and **Workers R2 Storage: Edit** (add them if not). Copy the token.
+3. **API token.** **My Profile → API Tokens → Create Token**, template **Edit Cloudflare Workers**. Make sure it includes **D1: Edit** (add it if not). Copy the token.
 4. **GitHub settings.** In the repository: **Settings → Secrets and variables → Actions**.
    - Secret: `CLOUDFLARE_API_TOKEN`.
    - The account id is already in `.github/workflows/deploy.yml`. `VATSIM_AUTH_URL` defaults to VATSIM's test system, so it can stay unset while testing.
@@ -67,7 +67,7 @@ Open http://localhost:4321 and go to **Courses**. `dev:test` adds a **Test login
 
 - [Astro](https://astro.build) with the Cloudflare adapter. Public pages are built ahead of time; pages with `export const prerender = false` (login, courses, editor, admin, API) run on Cloudflare Workers.
 - **Database**: Cloudflare D1 (SQLite), binding `DB`. Schema and upgrades are in `src/server/db.ts`.
-- **Images** uploaded in lessons: Cloudflare R2, binding `MEDIA`, served to logged-in users at `/media/…`.
+- **Images** uploaded in lessons: Workers KV, binding `MEDIA` (free plan, up to 10 MB per image), served to logged-in users at `/media/…`.
 - **Login**: VATSIM Connect (OAuth 2), `src/server/vatsim.ts`. Sessions are random ids in an HttpOnly cookie, `src/server/auth.ts`.
 - **Lesson blocks** and the Markdown used in text blocks: `src/server/blocks.ts`. Raw HTML in lessons is shown as text, not run.
 - Settings and bindings: `cloudflare.config.ts`. Deploys: `.github/workflows/deploy.yml`, using Cloudflare's `cf` CLI.

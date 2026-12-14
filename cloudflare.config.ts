@@ -1,14 +1,15 @@
 import { bindings, defineConfig } from 'cf/config';
 
 // Cloudflare setup for Echo Sierra.
-// The database (D1) and the image store (R2) are created automatically on the first deploy.
+// The database (D1) and the image store (KV) are created automatically on the first deploy.
 export default defineConfig(() => ({
   worker: {
     name: 'echo-sierra',
     compatibilityDate: '2026-12-01',
     env: {
       DB: bindings.d1({ name: 'echo-sierra' }),
-      MEDIA: bindings.r2({ name: 'echo-sierra-media' }),
+      // Lesson images. Workers KV: included in the free plan, no card needed (R2 would need one).
+      MEDIA: bindings.kv(),
       // VATSIM Connect (the login). Set as GitHub variables/secrets, see .github/workflows/deploy.yml.
       // VATSIM_AUTH_URL is https://auth-dev.vatsim.net for testing, https://auth.vatsim.net for real.
       VATSIM_AUTH_URL: bindings.text(process.env.VATSIM_AUTH_URL || 'https://auth-dev.vatsim.net'),

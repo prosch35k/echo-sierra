@@ -7,11 +7,11 @@ export const GET: APIRoute = async ({ params, locals }) => {
   if (!locals.user) return new Response('Not found', { status: 404 });
   const key = String(params.key ?? '');
   if (!/^img\/[\w./-]+$/.test(key)) return new Response('Not found', { status: 404 });
-  const obj = await env.MEDIA.get(key);
-  if (!obj) return new Response('Not found', { status: 404 });
-  return new Response(obj.body, {
+  const { value, metadata } = await env.MEDIA.getWithMetadata<{ type?: string }>(key, 'arrayBuffer');
+  if (!value) return new Response('Not found', { status: 404 });
+  return new Response(value, {
     headers: {
-      'Content-Type': obj.httpMetadata?.contentType ?? 'application/octet-stream',
+      'Content-Type': metadata?.type ?? 'application/octet-stream',
       'Cache-Control': 'private, max-age=86400',
       'X-Content-Type-Options': 'nosniff',
     },
