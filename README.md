@@ -27,8 +27,8 @@ The site needs a small server for logins and the database, so it runs on Cloudfl
 2. **Cloudflare account.** Sign up at dash.cloudflare.com, ideally with an account VATSCA owns or shares. Open **Workers & Pages** once so Cloudflare sets up your `workers.dev` address. Copy your **Account ID** (shown on the account home page, or in the address bar).
 3. **API token.** **My Profile → API Tokens → Create Token**, template **Edit Cloudflare Workers**. Make sure it includes **D1: Edit** and **Workers R2 Storage: Edit** (add them if not). Copy the token.
 4. **GitHub settings.** In the repository: **Settings → Secrets and variables → Actions**.
-   - Secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`.
-   - Variables: `VATSIM_AUTH_URL` = `https://auth-dev.vatsim.net`.
+   - Secret: `CLOUDFLARE_API_TOKEN`.
+   - The account id is already in `.github/workflows/deploy.yml`. `VATSIM_AUTH_URL` defaults to VATSIM's test system, so it can stay unset while testing.
 5. **First deploy.** **Actions → Deploy to Cloudflare → Run workflow**. The log ends with the site's address, like `https://echo-sierra.<name>.workers.dev`. The site works, but the login button is greyed out until step 6.
 6. **VATSIM test login.** On `https://auth-dev.vatsim.net`, create an organisation and an OAuth client, with redirect URL `https://<your site address>/auth/callback`. Add its id as the variable `VATSIM_CLIENT_ID` and its secret as the secret `VATSIM_CLIENT_SECRET`, then run the workflow again. Log in with one of VATSIM's development test accounts. Your real CID doesn't exist there, so to get staff rights while testing, add the test account's CID to the variable `ADMIN_CIDS`, for example `1584282,10000010`.
 7. **Real VATSIM login.** VATSCA's director registers a client on `https://auth.vatsim.net` (or adds one to VATSCA's existing organisation). Swap in its id and secret and set `VATSIM_AUTH_URL` to `https://auth.vatsim.net`. Run the workflow again.
