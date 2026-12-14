@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { db, now } from '../../../server/db';
-import { canRead, canSeeAll, type User } from '../../../server/auth';
+import { canRead, canSeeAll, TRAININGS_SQL, type User } from '../../../server/auth';
 import { parseBlocks } from '../../../server/blocks';
 import { body, handle, json, need } from '../../../server/http';
 import { notify, when } from '../../../server/notify';
@@ -39,7 +39,7 @@ async function list(u: User, lesson: number, block: string) {
     const ids = results.map((r) => r.id);
     const { results: su } = await db()
       .prepare(
-        `SELECT b.session_id, u.cid, u.name, u.training FROM booking_signups b JOIN users u ON u.cid = b.cid
+        `SELECT b.session_id, u.cid, u.name, ${TRAININGS_SQL} AS training FROM booking_signups b JOIN users u ON u.cid = b.cid
          WHERE b.session_id IN (${ids.map(() => '?').join(',')}) ORDER BY b.created_at`,
       )
       .bind(...ids)
@@ -155,7 +155,7 @@ export const POST: APIRoute = ({ request, locals }) =>
         } else {
           const left = s.seats - ((await d.prepare('SELECT count(*) n FROM booking_signups WHERE session_id = ?').bind(s.id).first<{ n: number }>())?.n ?? 0);
           await notify([
-            { cid: s.mentor, text: `${u.name}${u.training ? ` (${u.training})` : ''} signed up for your session ${what(s)}. ${left > 0 ? `${left} place${left === 1 ? '' : 's'} left.` : 'It is now full.'}`, link: link(s) },
+            { cid: s.mentor, text: `${u.name}${u.trainings.length ? ` (${u.trainings.join(', ')})` : ''} signed up for your session ${what(s)}. ${left > 0 ? `${left} place${left === 1 ? '' : 's'} left.` : 'It is now full.'}`, link: link(s) },
             { cid: u.cid, text: `You're booked: ${what(s)}.`, link: link(s) },
           ]);
         }

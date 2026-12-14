@@ -56,7 +56,7 @@ const home = url('');
         <div class="me-menu">
           <div class="me-who">
             <b data-me-name>{user?.name}</b>
-            <span class="data small muted" data-me-sub>{user ? `${user.cid} · ${ROLE[user.role]}${user.role === 'student' && user.training ? ` · ${user.training}` : ''}` : ''}</span>
+            <span class="data small muted" data-me-sub>{user ? `${user.cid} · ${ROLE[user.role]}${user.role === 'student' && user.trainings.length ? ` · ${user.trainings.join(', ')}` : ''}` : ''}</span>
           </div>
           <a href="/account/">Personal details</a>
           <a href="/learn/">My Courses</a>
@@ -91,7 +91,7 @@ const home = url('');
         if (!u) return (header.dataset.auth = 'out');
         const role = { student: 'Student', mentor: 'Mentor', staff: 'Training staff' }[u.role as string] ?? '';
         header.querySelector('[data-me-name]')!.textContent = u.name;
-        header.querySelector('[data-me-sub]')!.textContent = `${u.cid} · ${role}${u.role === 'student' && u.training ? ` · ${u.training}` : ''}`;
+        header.querySelector('[data-me-sub]')!.textContent = `${u.cid} · ${role}${u.role === 'student' && u.trainings?.length ? ` · ${u.trainings.join(', ')}` : ''}`;
         if (u.role === 'staff') header.dataset.staff = '1';
         header.dataset.auth = 'in';
       })

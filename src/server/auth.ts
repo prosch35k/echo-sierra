@@ -3,7 +3,7 @@
  *
  * Login is VATSIM Connect (OAuth 2). After login the user gets a random session id in an
  * HttpOnly cookie; the session row in the database says who it belongs to.
- * Roles (student / mentor / staff) and a student's training are kept by Echo Sierra itself
+ * Roles (student / mentor / staff) and the trainings a person has are kept by Echo Sierra itself
  * and set by training staff on the People page. CIDs in ADMIN_CIDS are always staff.
  */
 import { env } from 'cloudflare:workers';
@@ -16,8 +16,14 @@ export interface User {
   name: string;
   rating: string;
   role: Role;
-  training: string | null;
+  /** Trainings this person has been given; they can read the courses for each of them. */
+  trainings: string[];
 }
+
+/** SQL for one person's trainings (in the Trainings page order), joined with ", ". Expects the users table as u. */
+export const TRAININGS_SQL = `(SELECT group_concat(code, ', ') FROM (SELECT ut.code FROM user_trainings ut LEFT JOIN trainings t ON t.code = ut.code
+  WHERE ut.cid = u.cid ORDER BY coalesce(t.position, 999), ut.code))`;
+export const splitTrainings = (s: string | null | undefined) => (s ? s.split(', ') : []);
 
 export const COOKIE = 'es_session';
 const DAYS = 30;
@@ -58,12 +64,12 @@ export async function currentUser(cookies: AstroCookies): Promise<User | null> {
   if (!id) return null;
   const u = await db()
     .prepare(
-      `SELECT u.cid, u.name, u.rating, u.role, u.training FROM sessions s JOIN users u ON u.cid = s.cid
+      `SELECT u.cid, u.name, u.rating, u.role, ${TRAININGS_SQL} AS trainings FROM sessions s JOIN users u ON u.cid = s.cid
        WHERE s.id = ? AND s.expires_at > ?`,
     )
     .bind(id, now())
-    .first<User>();
-  return u ?? null;
+    .first<Omit<User, 'trainings'> & { trainings: string | null }>();
+  return u ? { ...u, trainings: splitTrainings(u.trainings) } : null;
 }
 
 export async function signOut(cookies: AstroCookies) {
@@ -76,6 +82,6 @@ export const isStaff = (u: User | null | undefined) => u?.role === 'staff';
 export const canSeeAll = (u: User | null | undefined) => u?.role === 'staff' || u?.role === 'mentor';
 
 /** May this user read a course for the given training? '' means the course is for everyone. */
-export const canRead = (u: User, training: string) => canSeeAll(u) || training === '' || training === u.training;
+export const canRead = (u: User, training: string) => canSeeAll(u) || training === '' || u.trainings.includes(training);
 
 export const ROLE_LABEL: Record<Role, string> = { student: 'Student', mentor: 'Mentor', staff: 'Training staff' };

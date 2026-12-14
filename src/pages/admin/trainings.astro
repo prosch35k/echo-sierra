@@ -39,7 +39,7 @@ if (Astro.request.method === 'POST') {
     await d.batch([
       d.prepare('UPDATE trainings SET code = ? WHERE code = ?').bind(to, from),
       d.prepare('UPDATE courses SET training = ? WHERE training = ?').bind(to, from),
-      d.prepare('UPDATE users SET training = ? WHERE training = ?').bind(to, from),
+      d.prepare('UPDATE user_trainings SET code = ? WHERE code = ?').bind(to, from),
     ]);
     return json({ ok: true, code: to });
   }
@@ -58,7 +58,7 @@ if (Astro.request.method === 'POST') {
   if (action === 'delete') {
     const code = String(f.get('code') ?? '');
     const c = await d
-      .prepare('SELECT (SELECT count(*) FROM courses WHERE training = ?1) courses, (SELECT count(*) FROM users WHERE training = ?1) people')
+      .prepare('SELECT (SELECT count(*) FROM courses WHERE training = ?1) courses, (SELECT count(*) FROM user_trainings WHERE code = ?1) people')
       .bind(code)
       .first<{ courses: number; people: number }>();
     if (c && (c.courses || c.people)) return Astro.redirect('/admin/trainings/?inuse=' + encodeURIComponent(code));
@@ -71,7 +71,7 @@ const { results: rows } = await d
   .prepare(
     `SELECT t.code,
       (SELECT count(*) FROM courses c WHERE c.training = t.code) courses,
-      (SELECT count(*) FROM users p WHERE p.training = t.code) people
+      (SELECT count(*) FROM user_trainings p WHERE p.code = t.code) people
      FROM trainings t ORDER BY t.position, t.code`,
   )
   .all<{ code: string; courses: number; people: number }>();
@@ -83,7 +83,7 @@ const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
   <div class="app">
     <header class="page-head wrap tight">
       <h1>Trainings</h1>
-      <p class="lede muted">The choices under “For” on a course and “Training” on the People page. Students only see courses for their own training.</p>
+      <p class="lede muted">The trainings a course can be for, and that you give people on the People page. Students see the courses for every training they have.</p>
     </header>
     <section class="section wrap">
       <div class="tw">

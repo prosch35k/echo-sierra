@@ -43,11 +43,11 @@ const hm = (t: number) => new Date(t * 1000).toISOString().slice(11, 16).replace
           <dt>VATSIM CID</dt><dd class="data">{u.cid}</dd>
           <dt>Rating</dt><dd class="data">{u.rating || '–'}</dd>
           <dt>Role</dt><dd>{ROLE_LABEL[u.role]}</dd>
-          {u.role === 'student' && (<><dt>Training</dt><dd>{u.training ?? 'Not set yet'}</dd></>)}
+          {u.role === 'student' && (<><dt>Training</dt><dd>{u.trainings.join(', ') || 'Not set yet'}</dd></>)}
           <dt>Member since</dt><dd class="data">{me ? date(me.created_at) : ''}</dd>
         </dl>
         <p class="small muted">
-          Name and rating come from VATSIM and update each time you log in. Your role and training are set by training staff.
+          Name and rating come from VATSIM and update each time you log in. Your role and trainings are set by training staff.
         </p>
       </div>
 

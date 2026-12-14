@@ -17,10 +17,10 @@ const student = u.role === 'student';
       <p class="lede muted">
         {
           student
-            ? u.training
-              ? `Theory and practice for your ${u.training} training. Exercises here are practice: they don't count as sessions with your mentor.`
-              : 'You will see the courses for your training here once training staff have added you to one.'
-            : 'All courses. Students only see the courses for their own training and the ones meant for everyone.'
+            ? u.trainings.length
+              ? `Theory and practice for your ${u.trainings.join(', ')} training. Exercises here are practice: they don't count as sessions with your mentor.`
+              : 'You will see the courses for your training here once training staff have given you one.'
+            : 'All courses. Students only see the courses for the trainings they have and the ones meant for everyone.'
         }
       </p>
     </header>

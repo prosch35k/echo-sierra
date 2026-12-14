@@ -2,7 +2,8 @@
 import Base from '../../layouts/Base.astro';
 import '../../styles/app.css';
 import { db } from '../../server/db';
-import { adminCids, ROLE_LABEL, type Role, type User } from '../../server/auth';
+import { adminCids, ROLE_LABEL, splitTrainings, TRAININGS_SQL, type Role, type User } from '../../server/auth';
+import { ICONS } from '../../lib/icons';
 import { trainings } from '../../server/trainings';
 import { fmtDate } from '../../server/courses';
 export const prerender = false;
@@ -16,29 +17,37 @@ let err = '';
 const TRAININGS = await trainings();
 if (Astro.request.method === 'POST') {
   const f = await Astro.request.formData();
+  const action = String(f.get('action'));
   const cid = Number(f.get('cid'));
-  const role = String(f.get('role')) as Role;
-  const training = String(f.get('training') || '') || null;
-  if (!['student', 'mentor', 'staff'].includes(role)) err = 'Unknown role.';
-  else if (training && !TRAININGS.includes(training)) err = 'Unknown training.';
-  else if (cid === u.cid && role !== 'staff') err = 'You can’t remove your own staff role. Ask another staff member.';
-  else if (adminCids().includes(cid) && role !== 'staff') err = 'This person is set as staff in the site settings (ADMIN_CIDS).';
-  else {
-    await db().prepare('UPDATE users SET role = ?, training = ? WHERE cid = ?').bind(role, training, cid).run();
-    msg = `Saved ${cid}.`;
+  const d = db();
+  if (action === 'role') {
+    const role = String(f.get('role')) as Role;
+    if (!['student', 'mentor', 'staff'].includes(role)) err = 'Unknown role.';
+    else if (cid === u.cid && role !== 'staff') err = 'You can’t remove your own staff role. Ask another staff member.';
+    else if (adminCids().includes(cid) && role !== 'staff') err = 'This person is set as staff in the site settings (ADMIN_CIDS).';
+    else await d.prepare('UPDATE users SET role = ? WHERE cid = ?').bind(role, cid).run();
+  } else if (action === 'add-training') {
+    const code = String(f.get('code') ?? '');
+    if (!TRAININGS.includes(code)) err = 'Unknown training.';
+    else await d.prepare('INSERT OR IGNORE INTO user_trainings (cid, code) SELECT cid, ? FROM users WHERE cid = ?').bind(code, cid).run();
+  } else if (action === 'remove-training') {
+    await d.prepare('DELETE FROM user_trainings WHERE cid = ? AND code = ?').bind(cid, String(f.get('code') ?? '')).run();
   }
+  // Back to the same list and the same person, so the page doesn't jump.
+  if (!err) return Astro.redirect(`${Astro.url.pathname}${Astro.url.search}#p${cid}`);
 }
 
 const q = (Astro.url.searchParams.get('q') ?? '').trim();
 const filter = Astro.url.searchParams.get('role') ?? '';
-const { results: people } = await db()
+const { results: rows } = await db()
   .prepare(
-    `SELECT cid, name, rating, role, training, last_seen FROM users
-     WHERE (?1 = '' OR name LIKE '%' || ?1 || '%' OR CAST(cid AS TEXT) LIKE ?1 || '%') AND (?2 = '' OR role = ?2)
-     ORDER BY CASE role WHEN 'staff' THEN 0 WHEN 'mentor' THEN 1 ELSE 2 END, name LIMIT 500`,
+    `SELECT u.cid, u.name, u.rating, u.role, u.last_seen, ${TRAININGS_SQL} AS trainings FROM users u
+     WHERE (?1 = '' OR u.name LIKE '%' || ?1 || '%' OR CAST(u.cid AS TEXT) LIKE ?1 || '%') AND (?2 = '' OR u.role = ?2)
+     ORDER BY CASE u.role WHEN 'staff' THEN 0 WHEN 'mentor' THEN 1 ELSE 2 END, u.name LIMIT 500`,
   )
   .bind(q, filter)
-  .all<User & { last_seen: number }>();
+  .all<Omit<User, 'trainings'> & { last_seen: number; trainings: string | null }>();
+const people = rows.map((r) => ({ ...r, trainings: splitTrainings(r.trainings) }));
 ---
 
 <Base title="People · Echo Sierra" user={u}>
@@ -46,7 +55,7 @@ const { results: people } = await db()
     <header class="page-head wrap">
       <h1>People</h1>
       <p class="lede muted">
-        Everyone who has logged in. Set each person's role, and for students the training they're in: that decides which courses they see.
+        Everyone who has logged in. Give students the trainings they're in with the + button: they can read the courses for each one.
       </p>
     </header>
     <section class="section wrap">
@@ -70,32 +79,55 @@ const { results: people } = await db()
           <div class="scroll">
             <table class="list">
               <thead>
-                <tr><th>Name</th><th>CID</th><th>Rating</th><th>Role</th><th>Training</th><th>Last seen</th><th></th></tr>
+                <tr><th>Name</th><th>CID</th><th>Rating</th><th>Role</th><th>Trainings</th><th>Last seen</th></tr>
               </thead>
               <tbody>
                 {people.map((p) => (
-                  <tr>
+                  <tr id={`p${p.cid}`}>
                     <td><b>{p.name}</b></td>
                     <td class="data">{p.cid}</td>
                     <td class="data">{p.rating}</td>
                     <td>
-                      <select name="role" form={`f${p.cid}`} aria-label={`Role for ${p.name}`}>
-                        {(['student', 'mentor', 'staff'] as Role[]).map((r) => <option value={r} selected={p.role === r}>{ROLE_LABEL[r]}</option>)}
-                      </select>
-                    </td>
-                    <td>
-                      <select name="training" form={`f${p.cid}`} aria-label={`Training for ${p.name}`}>
-                        <option value="">None</option>
-                        {TRAININGS.map((t) => <option selected={p.training === t}>{t}</option>)}
-                      </select>
-                    </td>
-                    <td class="data muted">{fmtDate(p.last_seen)}</td>
-                    <td>
-                      <form method="post" id={`f${p.cid}`}>
+                      <form method="post">
+                        <input type="hidden" name="action" value="role" />
                         <input type="hidden" name="cid" value={p.cid} />
-                        <button class="btn btn-quiet btn-small" type="submit">Save</button>
+                        <select name="role" data-autosave aria-label={`Role for ${p.name}`}>
+                          {(['student', 'mentor', 'staff'] as Role[]).map((r) => <option value={r} selected={p.role === r}>{ROLE_LABEL[r]}</option>)}
+                        </select>
+                        <noscript><button class="btn btn-quiet btn-small" type="submit">Save</button></noscript>
                       </form>
                     </td>
+                    <td>
+                      <div class="chips">
+                        {p.trainings.map((t) => (
+                          <form method="post" class="chip">
+                            <input type="hidden" name="action" value="remove-training" />
+                            <input type="hidden" name="cid" value={p.cid} />
+                            <input type="hidden" name="code" value={t} />
+                            <span>{t}</span>
+                            <button type="submit" aria-label={`Remove ${t} from ${p.name}`} title={`Remove ${t}`}><Fragment set:html={ICONS.close(12)} /></button>
+                          </form>
+                        ))}
+                        <details class="addt">
+                          <summary aria-label={`Give ${p.name} a training`} title="Add training"><Fragment set:html={ICONS.plus(16)} /></summary>
+                          <div class="tmenu" role="menu">
+                            {TRAININGS.filter((t) => !p.trainings.includes(t)).length === 0 ? (
+                              <p class="small muted">Has every training.</p>
+                            ) : (
+                              TRAININGS.filter((t) => !p.trainings.includes(t)).map((t) => (
+                                <form method="post">
+                                  <input type="hidden" name="action" value="add-training" />
+                                  <input type="hidden" name="cid" value={p.cid} />
+                                  <input type="hidden" name="code" value={t} />
+                                  <button type="submit" role="menuitem">{t}</button>
+                                </form>
+                              ))
+                            )}
+                          </div>
+                        </details>
+                      </div>
+                    </td>
+                    <td class="data muted">{fmtDate(p.last_seen)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -104,13 +136,119 @@ const { results: people } = await db()
         )
       }
       <p class="small muted note">
-        People appear here after they log in for the first time. Students only see courses for their own training and courses marked “For everyone”. Mentors and training staff see all courses.
+        People appear here after they log in for the first time. Students see the courses for each training they have, plus courses marked “For everyone”. Mentors and training staff see all courses. <a href="/admin/trainings/">Edit the list of trainings</a>.
       </p>
     </section>
   </div>
 </Base>
 
+<script>
+  // Role: save as soon as a new one is picked.
+  document.querySelectorAll<HTMLSelectElement>('select[data-autosave]').forEach((s) => s.addEventListener('change', () => s.form?.requestSubmit()));
+  // The + menu: placed next to its button (the table scrolls sideways, so it can't hang inside it), one open at a time.
+  const menus = [...document.querySelectorAll<HTMLDetailsElement>('details.addt')];
+  const place = (d: HTMLDetailsElement) => {
+    const r = d.querySelector('summary')!.getBoundingClientRect();
+    const m = d.querySelector<HTMLElement>('.tmenu')!;
+    m.style.top = `${Math.min(r.bottom + 4, innerHeight - m.offsetHeight - 8)}px`;
+    m.style.left = `${Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8))}px`;
+  };
+  menus.forEach((d) => d.addEventListener('toggle', () => d.open && (menus.forEach((o) => o !== d && (o.open = false)), place(d))));
+  const closeAll = () => menus.forEach((d) => (d.open = false));
+  document.addEventListener('click', (e) => !(e.target as HTMLElement).closest('details.addt') && closeAll());
+  document.addEventListener('keydown', (e) => e.key === 'Escape' && closeAll());
+  addEventListener('resize', closeAll);
+  document.querySelector('.scroll')?.addEventListener('scroll', closeAll);
+  addEventListener('scroll', () => menus.forEach((d) => d.open && place(d)), { passive: true });
+</script>
+
 <style>
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    align-items: center;
+    min-width: 10rem;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.15rem;
+    padding: 0.15rem 0.2rem 0.15rem 0.6rem;
+    background: var(--magenta-soft);
+    color: #7d0f54;
+    border-radius: 999px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .chip button {
+    display: inline-grid;
+    place-items: center;
+    width: 1.4rem;
+    height: 1.4rem;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+    opacity: 0.6;
+  }
+  .chip button:hover {
+    opacity: 1;
+    background: rgba(161, 19, 108, 0.12);
+  }
+  .addt summary {
+    list-style: none;
+    display: inline-grid;
+    place-items: center;
+    width: 1.8rem;
+    height: 1.8rem;
+    border: 1px dashed var(--rule-strong);
+    border-radius: 50%;
+    color: var(--ink-3);
+    cursor: pointer;
+  }
+  .addt summary::-webkit-details-marker {
+    display: none;
+  }
+  .addt summary:hover,
+  .addt[open] summary {
+    border-style: solid;
+    color: var(--ink);
+    background: #fff;
+  }
+  .tmenu {
+    position: fixed;
+    z-index: 50;
+    min-width: 11rem;
+    max-height: 18rem;
+    overflow-y: auto;
+    padding: 0.3rem;
+    background: #fff;
+    border: 1px solid var(--rule-strong);
+    border-radius: 4px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+  }
+  .tmenu p {
+    margin: 0;
+    padding: 0.4rem 0.6rem;
+  }
+  .tmenu button {
+    all: unset;
+    box-sizing: border-box;
+    display: block;
+    width: 100%;
+    padding: 0.45rem 0.6rem;
+    border-radius: 3px;
+    font-size: 0.9rem;
+    cursor: pointer;
+  }
+  .tmenu button:hover,
+  .tmenu button:focus-visible {
+    background: var(--paper);
+  }
   .filters {
     display: flex;
     flex-wrap: wrap;

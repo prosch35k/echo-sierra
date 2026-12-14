@@ -48,9 +48,13 @@ if (Astro.request.method === 'POST') {
     const title = String(f.get('title') ?? '').trim();
     if (!title) err = 'The course needs a title.';
     else {
+      // The address follows the title, like lessons do.
+      const cur = await db().prepare('SELECT slug FROM courses WHERE id = ?').bind(id).first<{ slug: string }>();
+      const base = slugify(title);
+      const slug = !cur || cur.slug === base || cur.slug.startsWith(base + '-') ? cur?.slug ?? base : await freeSlug('courses', base);
       await db()
-        .prepare('UPDATE courses SET title = ?, training = ?, summary = ?, position = ? WHERE id = ?')
-        .bind(title, training, String(f.get('summary') ?? '').trim(), Number(f.get('position')) || 0, id)
+        .prepare('UPDATE courses SET title = ?, slug = ?, training = ?, summary = ?, position = ? WHERE id = ?')
+        .bind(title, slug, training, String(f.get('summary') ?? '').trim(), Number(f.get('position')) || 0, id)
         .run();
       return Astro.redirect(`/admin/courses/?c=${id}&saved=1`);
     }

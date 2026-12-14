@@ -157,6 +157,16 @@ const MIGRATIONS: string[] = [
   INSERT OR IGNORE INTO trainings (code, position) SELECT DISTINCT training, 900 FROM courses WHERE training <> '';
   INSERT OR IGNORE INTO trainings (code, position) SELECT DISTINCT training, 900 FROM users WHERE training IS NOT NULL AND training <> ''
   `,
+  // 7: a person can have several trainings (given on the People page), not just one.
+  // users.training is no longer used; its value is copied over here.
+  `
+  CREATE TABLE user_trainings (
+    cid INTEGER NOT NULL REFERENCES users(cid) ON DELETE CASCADE,
+    code TEXT NOT NULL,
+    PRIMARY KEY (cid, code)
+  );
+  INSERT OR IGNORE INTO user_trainings (cid, code) SELECT cid, training FROM users WHERE training IS NOT NULL AND training <> ''
+  `,
 ];
 
 let ready: Promise<void> | null = null;
