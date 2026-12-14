@@ -13,6 +13,8 @@ export const links = {
     'https://wiki.vatsim-scandinavia.org/books/getting-started-AVr/chapter/joining-vatsim-scandinavia',
   vatsca: 'https://vatsim-scandinavia.org',
   staff: 'https://vatsim-scandinavia.org/about/staff',
+  github: 'https://github.com/prosch35k/echo-sierra',
+  bugs: 'https://github.com/prosch35k/echo-sierra/issues/new',
   discord: 'https://discord.com/invite/sXrCvNhvUe',
   email: 'training-sweden@vatsim-scandinavia.org',
   observer: 'https://wiki.vatsim-scandinavia.org/books/general/page/observers-guide',
