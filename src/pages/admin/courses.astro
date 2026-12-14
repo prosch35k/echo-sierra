@@ -34,15 +34,14 @@ if (Astro.request.method === 'POST') {
   const training = String(f.get('training') ?? '');
   if (training && !TRAININGS.includes(training)) err = 'Unknown training.';
   else if (action === 'create-course') {
-    const title = String(f.get('title') ?? '').trim();
-    if (!title) err = 'Give the course a title.';
-    else {
+    const title = String(f.get('title') ?? '').trim() || 'New course';
+    {
       const slug = await freeSlug('courses', slugify(title));
       const r = await db()
         .prepare('INSERT INTO courses (slug, title, training, summary, position, created_at) VALUES (?, ?, ?, ?, 0, ?) RETURNING id')
         .bind(slug, title, training, String(f.get('summary') ?? '').trim(), now())
         .first<{ id: number }>();
-      return Astro.redirect(`/admin/courses/?c=${r!.id}`);
+      return Astro.redirect(`/admin/courses/?c=${r!.id}&fresh=1`);
     }
   } else if (action === 'save-course') {
     const title = String(f.get('title') ?? '').trim();
@@ -203,47 +202,42 @@ const lessons = ol?.lessons ?? [];
             <p class="small muted">No courses yet.</p>
           )
         }
-        <details class="new" open={courses.length === 0}>
+        <details class="addc">
           <summary class="btn btn-quiet btn-small">+ New course</summary>
-          <form method="post" class="stack">
-            <input type="hidden" name="action" value="create-course" />
-            <label class="field">Title<input name="title" type="text" required placeholder="S1 Theory" /></label>
+          <div class="cmenu" role="menu">
+            <form method="post">
+              <input type="hidden" name="action" value="create-course" />
+              <button type="submit" role="menuitem">New course</button>
+            </form>
+            <button type="button" role="menuitem" id="impPick">Import from .mbz file</button>
+          </div>
+        </details>
+        <input type="file" id="impFile" accept=".mbz,.zip" aria-label="Course file" hidden />
+        <section class="imp" id="impPanel" hidden>
+          <h3 class="imph">Import course</h3>
+          <p class="small muted" id="impName"></p>
+          <div id="impMoodle" class="stack" hidden>
+            <label class="field">Course title<input type="text" id="impTitle" /></label>
             <label class="field">
               For
-              <select name="training">
+              <select id="impTraining">
                 <option value="">Everyone</option>
                 {TRAININGS.map((t) => <option>{t}</option>)}
               </select>
             </label>
-            <label class="field">Short description <span class="hint">(optional)</span><textarea name="summary" rows="2" /></label>
-            <button class="btn btn-primary btn-small" type="submit">Create course</button>
-          </form>
-        </details>
-        <details class="new imp">
-          <summary class="btn btn-quiet btn-small">Import courses</summary>
-          <div class="stack">
-            <p class="small muted">Choose a Moodle course backup (.mbz), or an Echo Sierra course file (.zip).</p>
-            <input type="file" id="impFile" accept=".mbz,.zip" aria-label="Course file" />
-            <div id="impMoodle" class="stack" hidden>
-              <label class="field">Course title<input type="text" id="impTitle" /></label>
-              <label class="field">
-                For
-                <select id="impTraining">
-                  <option value="">Everyone</option>
-                  {TRAININGS.map((t) => <option>{t}</option>)}
-                </select>
-              </label>
-              <fieldset class="field secs">
-                <legend>Sections to import</legend>
-                <div id="impSecs"></div>
-              </fieldset>
-              <p class="small muted">Quizzes and books are not imported.</p>
-            </div>
-            <label class="small chk"><input type="checkbox" id="impPub" /> Publish the lessons straight away</label>
-            <button class="btn btn-primary btn-small" type="button" id="impGo">Import</button>
-            <p class="small" id="impMsg" role="status" aria-live="polite"></p>
+            <fieldset class="field secs">
+              <legend>Sections to import</legend>
+              <div id="impSecs"></div>
+            </fieldset>
+            <p class="small muted">Quizzes and books are not imported.</p>
           </div>
-        </details>
+          <label class="small chk"><input type="checkbox" id="impPub" /> Publish the lessons straight away</label>
+          <div class="impbtns">
+            <button class="btn btn-primary btn-small" type="button" id="impGo">Import</button>
+            <button class="btn btn-quiet btn-small" type="button" id="impCancel">Cancel</button>
+          </div>
+          <p class="small" id="impMsg" role="status" aria-live="polite"></p>
+        </section>
       </aside>
 
       <div class="main">
@@ -448,12 +442,41 @@ const lessons = ol?.lessons ?? [];
   const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
   let moodle: Files | null = null;
 
+  // The + New course menu: closes on a click elsewhere or Escape; "Import" opens the file picker.
+  const addc = document.querySelector<HTMLDetailsElement>('details.addc');
+  document.addEventListener('click', (e) => {
+    if (addc?.open && !(e.target as HTMLElement).closest('details.addc')) addc.open = false;
+  });
+  document.addEventListener('keydown', (e) => e.key === 'Escape' && addc && (addc.open = false));
+  $('impPick')?.addEventListener('click', () => {
+    if (addc) addc.open = false;
+    file.value = '';
+    file.click();
+  });
+  $('impCancel')?.addEventListener('click', () => {
+    $('impPanel').hidden = true;
+    file.value = '';
+    moodle = null;
+    say('');
+  });
+  // A course made from the menu starts as "New course": select its title so it can be typed over.
+  if (new URLSearchParams(location.search).get('fresh')) {
+    const t = document.querySelector<HTMLInputElement>('form:has(input[value="save-course"]) input[name="title"]');
+    t?.focus();
+    t?.select();
+    history.replaceState(null, '', location.pathname + location.search.replace(/[?&]fresh=1/, ''));
+  }
+
   // Reading a Moodle backup as soon as it's chosen, to show its sections.
   file?.addEventListener('change', async () => {
     moodle = null;
     $('impMoodle').hidden = true;
     const f = file.files?.[0];
     if (!f) return;
+    $('impPanel').hidden = false;
+    $('impName').textContent = f.name;
+    go.disabled = false;
+    $('impPanel').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     if (!/\.mbz$/i.test(f.name)) return say('');
     say('Reading the backup…');
     go.disabled = true;
@@ -545,8 +568,67 @@ const lessons = ol?.lessons ?? [];
 </script>
 
 <style>
+  .addc {
+    position: relative;
+    margin-top: 0.4rem;
+  }
+  .addc summary {
+    list-style: none;
+    cursor: pointer;
+    display: inline-flex;
+  }
+  .addc summary::-webkit-details-marker {
+    display: none;
+  }
+  .cmenu {
+    position: absolute;
+    left: 0;
+    top: calc(100% + 4px);
+    z-index: 10;
+    min-width: 13rem;
+    padding: 0.3rem;
+    background: #fff;
+    border: 1px solid var(--rule-strong);
+    border-radius: 4px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+  }
+  .cmenu button {
+    all: unset;
+    box-sizing: border-box;
+    display: block;
+    width: 100%;
+    padding: 0.45rem 0.6rem;
+    border-radius: 3px;
+    font-size: 0.9rem;
+    cursor: pointer;
+  }
+  .cmenu button:hover,
+  .cmenu button:focus-visible {
+    background: var(--paper, #f1f3f6);
+  }
   .imp {
-    margin-top: 0.6rem;
+    display: grid;
+    gap: 0.7rem;
+    margin-top: 1rem;
+    padding: 0.9rem;
+    background: #fff;
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+  }
+  .imp[hidden] {
+    display: none;
+  }
+  .imph {
+    margin: 0;
+    font-size: var(--step-0);
+  }
+  #impName {
+    margin: -0.4rem 0 0;
+    overflow-wrap: anywhere;
+  }
+  .impbtns {
+    display: flex;
+    gap: 0.5rem;
   }
   .chk {
     display: flex;
@@ -597,14 +679,6 @@ const lessons = ol?.lessons ?? [];
   .clist a[aria-current='page'] {
     background: #fff;
     box-shadow: inset 3px 0 0 var(--magenta);
-  }
-  .new summary {
-    list-style: none;
-    cursor: pointer;
-    display: inline-flex;
-  }
-  .new summary::-webkit-details-marker {
-    display: none;
   }
   .stack {
     display: grid;
