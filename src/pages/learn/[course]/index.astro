@@ -18,7 +18,7 @@ const done = lessons.filter((l) => l.done).length;
 
 <Base title={`${course.title} · Echo Sierra`} user={u}>
   <div class="app">
-    <header class="page-head wrap">
+    <header class="page-head wrap narrow">
       <p class="crumb data"><a href="/learn/">Courses</a> / {course.training || 'For everyone'}</p>
       <h1>{course.title}</h1>
       {course.summary && <p class="lede muted">{course.summary}</p>}
@@ -28,7 +28,7 @@ const done = lessons.filter((l) => l.done).length;
         {u.role === 'staff' && <a class="btn btn-quiet btn-small" href={`/admin/courses/?c=${course.id}`}>Edit course</a>}
       </div>
     </header>
-    <section class="section wrap">
+    <section class="section wrap narrow">
       {
         lessons.length === 0 ? (
           <div class="empty"><p>No published lessons yet.</p></div>

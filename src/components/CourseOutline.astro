@@ -49,7 +49,34 @@ const visible = items.filter((i) => i.kind === 'lesson' || i.lessons > 0);
     padding: 0;
   }
   .d0 {
-    border-top: 1.5px solid var(--ink);
+    display: grid;
+    gap: 1rem;
+  }
+  /* Each section is a box; each subsection a smaller box inside it, so it's clear what belongs where. */
+  .d0 > .sec {
+    background: #fff;
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .d1 > .sec,
+  .d2 > .sec {
+    margin: 0.75rem 0;
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    border-radius: 5px;
+    overflow: hidden;
+  }
+  .d1 > .sec:last-child,
+  .d2 > .sec:last-child {
+    margin-bottom: 0;
+  }
+  .d1,
+  .d2 {
+    padding: 0.2rem 1rem 1rem;
+  }
+  .d2 {
+    padding: 0 0.9rem 0.6rem;
   }
   .sec details > summary {
     display: flex;
@@ -58,18 +85,26 @@ const visible = items.filter((i) => i.kind === 'lesson' || i.lessons > 0);
     gap: 1rem;
     cursor: pointer;
     list-style: none;
-    border-bottom: 1px solid var(--rule);
   }
   .sec details > summary::-webkit-details-marker {
     display: none;
   }
-  /* Sections: large; subsections: a step smaller. Both fold away with a click. */
   .h0 {
-    padding: 1.6rem 0 0.75rem;
+    padding: 1.1rem 1.2rem;
   }
   .h1,
   .h2 {
-    padding: 1rem 0.7rem 0.55rem 0;
+    padding: 0.8rem 0.9rem;
+  }
+  .sec details[open] > .h0 {
+    padding-bottom: 0.7rem;
+  }
+  .sec details[open] > .h1,
+  .sec details[open] > .h2 {
+    padding-bottom: 0.45rem;
+  }
+  .sec details > summary:hover {
+    background: rgba(12, 33, 52, 0.03);
   }
   .st {
     display: flex;
@@ -104,22 +139,25 @@ const visible = items.filter((i) => i.kind === 'lesson' || i.lessons > 0);
     flex: none;
     color: #2f7d4f;
   }
-  .d1,
-  .d2 {
-    padding-left: 2rem;
-  }
-  @media (max-width: 600px) {
-    .d1,
-    .d2 {
-      padding-left: 1.2rem;
-    }
-  }
   .ls {
     display: grid;
     grid-template-columns: 1fr auto;
     gap: 1rem;
     align-items: center;
-    padding: 0.75rem 0.7rem;
+    padding: 0.7rem 0.6rem;
+    border-bottom: 1px solid var(--rule);
+  }
+  .ol > .ls:last-child {
+    border-bottom: 0;
+  }
+  /* Lessons outside any section sit in their own box too */
+  .d0 > .ls {
+    background: #fff;
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    padding: 0.85rem 1.2rem;
+  }
+  .d0 > .ls:last-child {
     border-bottom: 1px solid var(--rule);
   }
   .ls a {
@@ -141,28 +179,39 @@ const visible = items.filter((i) => i.kind === 'lesson' || i.lessons > 0);
     color: #2f7d4f;
   }
   /* Done: the lesson's line, and a whole (sub)section once every lesson in it is done */
-  .ls.done,
-  .alldone {
+  .ls.done {
     background: #e6f3ea;
+    border-bottom-color: #c7e3d1;
+    border-radius: 3px;
+  }
+  .d0 > .sec.alldone,
+  .d1 > .sec.alldone,
+  .d2 > .sec.alldone {
+    background: #e6f3ea;
+    border-color: #b9dcc5;
   }
   .alldone .ls.done {
     background: transparent;
   }
-  .ls.done {
-    border-bottom-color: #c7e3d1;
-  }
-  .alldone > details > summary {
-    padding-left: 0.7rem;
-    padding-right: 0.7rem;
-  }
-  .alldone > details > summary {
-    border-bottom-color: #c7e3d1;
-  }
   .alldone .ls {
     border-bottom-color: #c7e3d1;
   }
-  .sec.alldone {
-    margin-top: 0.4rem;
-    border-radius: 3px;
+  .alldone .d1 > .sec,
+  .alldone .d2 > .sec {
+    background: transparent;
+    border-color: #c7e3d1;
+  }
+  @media (max-width: 600px) {
+    .d1,
+    .d2 {
+      padding: 0.1rem 0.6rem 0.7rem;
+    }
+    .h0 {
+      padding: 0.9rem 0.9rem;
+    }
+    .h1,
+    .h2 {
+      padding: 0.7rem 0.7rem;
+    }
   }
 </style>

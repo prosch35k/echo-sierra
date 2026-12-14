@@ -548,3 +548,8 @@ figcaption {
     grid-template-columns: 1fr 1fr;
   }
 }
+
+/* Reading pages (a course, a lesson): one centred column instead of the full page width */
+.app .narrow {
+  width: min(100% - 2.5rem, 52rem);
+}
