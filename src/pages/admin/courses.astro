@@ -196,8 +196,23 @@ const sectionOptions = (ol?.sections ?? [])
         <details class="new imp">
           <summary class="btn btn-quiet btn-small">Import courses</summary>
           <div class="stack">
-            <p class="small muted">Upload an Echo Sierra course file (.zip), for example one converted from a Moodle backup.</p>
-            <input type="file" id="impFile" accept=".zip" aria-label="Course file" />
+            <p class="small muted">Choose a Moodle course backup (.mbz), or an Echo Sierra course file (.zip).</p>
+            <input type="file" id="impFile" accept=".mbz,.zip" aria-label="Course file" />
+            <div id="impMoodle" class="stack" hidden>
+              <label class="field">Course title<input type="text" id="impTitle" /></label>
+              <label class="field">
+                For
+                <select id="impTraining">
+                  <option value="">Everyone</option>
+                  {TRAININGS.map((t) => <option>{t}</option>)}
+                </select>
+              </label>
+              <fieldset class="field secs">
+                <legend>Sections to import</legend>
+                <div id="impSecs"></div>
+              </fieldset>
+              <p class="small muted">Quizzes and books are not imported.</p>
+            </div>
             <label class="small chk"><input type="checkbox" id="impPub" /> Publish the lessons straight away</label>
             <button class="btn btn-primary btn-small" type="button" id="impGo">Import</button>
             <p class="small" id="impMsg" role="status" aria-live="polite"></p>
@@ -272,40 +287,107 @@ const sectionOptions = (ol?.sections ?? [])
 
 <script>
   import { unzipSync, strFromU8 } from 'fflate';
-  const file = document.getElementById('impFile') as HTMLInputElement;
-  const msg = document.getElementById('impMsg') as HTMLElement;
-  const go = document.getElementById('impGo') as HTMLButtonElement;
+  import { readBackup, sectionCounts, convert, SKIP_HINT, type Files } from '../../lib/moodle';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const file = $<HTMLInputElement>('impFile');
+  const msg = $<HTMLElement>('impMsg');
+  const go = $<HTMLButtonElement>('impGo');
   const say = (t: string, err = false) => {
     msg.textContent = t;
     msg.style.color = err ? '#a32019' : '';
   };
-  go?.addEventListener('click', async () => {
+  const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+  let moodle: Files | null = null;
+
+  // Reading a Moodle backup as soon as it's chosen, to show its sections.
+  file?.addEventListener('change', async () => {
+    moodle = null;
+    $('impMoodle').hidden = true;
     const f = file.files?.[0];
-    if (!f) return say('Choose a .zip file first.', true);
+    if (!f) return;
+    if (!/\.mbz$/i.test(f.name)) return say('');
+    say('Reading the backup…');
     go.disabled = true;
     try {
-      const files = unzipSync(new Uint8Array(await f.arrayBuffer()));
-      if (!files['courses.json']) throw new Error('This zip has no courses.json, so it is not an Echo Sierra course file.');
-      const bundle = JSON.parse(strFromU8(files['courses.json']));
-      const images = Object.keys(files).filter((k) => k.startsWith('img/'));
-      for (const [i, key] of images.entries()) {
-        say(`Uploading images: ${i + 1} of ${images.length}…`);
-        const fd = new FormData();
-        fd.append('key', key);
-        fd.append('file', new Blob([files[key]]), key.split('/').pop());
-        const r = await fetch('/api/admin/import-media', { method: 'POST', body: fd });
-        if (!r.ok) throw new Error(`Image ${key}: ${await r.text()}`);
+      moodle = await readBackup(f);
+      const { title, sections } = sectionCounts(moodle);
+      $<HTMLInputElement>('impTitle').value = title.replace(/^Sweden FIR\s*-\s*/i, '');
+      const m = title.match(/\b(S[123]|C1)\b/);
+      if (m) $<HTMLSelectElement>('impTraining').value = m[1];
+      $('impSecs').innerHTML = sections
+        .map(
+          (x) =>
+            `<label class="small chk"><input type="checkbox" value="${esc(x.id)}" ${x.lessons && !SKIP_HINT.test(x.title) ? 'checked' : ''} ${x.lessons ? '' : 'disabled'}> ${esc(x.title)} <span class="muted">(${x.lessons} ${x.lessons === 1 ? 'page' : 'pages'})</span></label>`,
+        )
+        .join('');
+      $('impMoodle').hidden = false;
+      say('');
+    } catch (e) {
+      say((e as Error).message, true);
+    } finally {
+      go.disabled = false;
+    }
+  });
+
+  async function upload(images: [string, Uint8Array][]) {
+    for (const [i, [key, bytes]] of images.entries()) {
+      say(`Uploading images: ${i + 1} of ${images.length}…`);
+      const fd = new FormData();
+      fd.append('key', key);
+      fd.append('file', new Blob([bytes]), key.split('/').pop());
+      const r = await fetch('/api/admin/import-media', { method: 'POST', body: fd });
+      if (!r.ok) throw new Error(`Image ${key}: ${await r.text()}`);
+    }
+  }
+
+  go?.addEventListener('click', async () => {
+    const f = file.files?.[0];
+    if (!f) return say('Choose a file first.', true);
+    go.disabled = true;
+    try {
+      let bundle: any;
+      let images: [string, Uint8Array][];
+      let notes = '';
+      if (moodle) {
+        const chosen = new Set([...document.querySelectorAll<HTMLInputElement>('#impSecs input:checked')].map((x) => x.value));
+        if (!chosen.size) throw new Error('Tick at least one section.');
+        say('Converting pages…');
+        await new Promise((r) => setTimeout(r, 30));
+        const c = convert(moodle, chosen, (d, t) => d % 10 === 0 && say(`Converting pages: ${d} of ${t}…`));
+        bundle = {
+          format: 'echo-sierra-courses',
+          courses: [
+            {
+              title: $<HTMLInputElement>('impTitle').value.trim() || c.title,
+              training: $<HTMLSelectElement>('impTraining').value,
+              position: 0,
+              items: c.sections.map((x) => ({ type: 'section', title: x.title, items: x.items })),
+            },
+          ],
+        };
+        images = [...c.media].map(([k, v]) => [k, v.bytes]);
+        if (c.externalImages) notes += ` ${c.externalImages} image${c.externalImages > 1 ? 's' : ''} from other websites became links marked “[Image: …]”.`;
+        if (c.skippedFiles.length) notes += ` Files that aren't images were left out: ${c.skippedFiles.slice(0, 5).join(', ')}${c.skippedFiles.length > 5 ? '…' : ''}.`;
+      } else {
+        const files = unzipSync(new Uint8Array(await f.arrayBuffer()));
+        if (!files['courses.json']) throw new Error('This zip is not an Echo Sierra course file. For Moodle, choose the .mbz backup.');
+        bundle = JSON.parse(strFromU8(files['courses.json']));
+        images = Object.keys(files)
+          .filter((k) => k.startsWith('img/'))
+          .map((k) => [k, files[k]]);
       }
-      say('Creating courses and lessons…');
+      await upload(images);
+      say('Creating the course…');
       const r = await fetch('/api/admin/import', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...bundle, publish: (document.getElementById('impPub') as HTMLInputElement).checked }),
+        body: JSON.stringify({ ...bundle, publish: $<HTMLInputElement>('impPub').checked }),
       });
       if (!r.ok) throw new Error(await r.text());
       const res = await r.json();
-      say(`Imported ${res.courses.length} courses with ${res.courses.reduce((a: number, c: any) => a + c.lessons, 0)} lessons and ${images.length} images.`);
-      setTimeout(() => (location.href = `/admin/courses/?c=${res.courses[0]?.id ?? ''}`), 1500);
+      const n = res.courses.reduce((a: number, c: any) => a + c.lessons, 0);
+      say(`Imported ${res.courses.length === 1 ? `“${res.courses[0].title}”` : `${res.courses.length} courses`} with ${n} lessons and ${images.length} images.${notes}`);
+      setTimeout(() => (location.href = `/admin/courses/?c=${res.courses[0]?.id ?? ''}`), notes ? 6000 : 1800);
     } catch (e) {
       say((e as Error).message, true);
       go.disabled = false;
@@ -320,7 +402,21 @@ const sectionOptions = (ol?.sections ?? [])
   .chk {
     display: flex;
     gap: 0.4rem;
-    align-items: center;
+    align-items: baseline;
+  }
+  .secs {
+    border: 0;
+    padding: 0;
+    margin: 0;
+  }
+  .secs legend {
+    padding: 0;
+    margin-bottom: 0.3rem;
+  }
+  #impSecs {
+    display: grid;
+    gap: 0.3rem;
+    font-weight: 400;
   }
   .grid {
     display: grid;

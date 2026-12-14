@@ -56,15 +56,9 @@ Lesson content is not in the code: it's written in the lesson editor and stored 
 
 ## Importing from Moodle
 
-A Moodle course backup (.mbz) can be turned into one Echo Sierra course with the same sections and subsections, its pages (and Moodle "lessons") as lessons in order, images included. Quizzes, books and the Archive/WIP sections are left out.
+On the site: **Edit courses → Import courses**, choose the Moodle course backup (.mbz). The site reads it in the browser and shows its top-level sections; untick any you don't want (sections called Archive, WIP or Theory Tests start unticked), set the title and training, and press Import. You get one course with the same sections, subsections and pages (Moodle "lessons" too), with their images. Quizzes and books are not imported. Images that lived on other websites become links marked "[Image: …]"; re-upload them in the editor. Lessons arrive as drafts unless you tick "Publish the lessons straight away".
 
-```sh
-mkdir mbz && tar -xzf backup.mbz -C mbz
-python3 tools/moodle/extract.py mbz moodle.json
-node --experimental-strip-types tools/moodle/convert.mjs moodle.json mbz courses.zip --training S1 --title "S1 Rating"
-```
-
-Then, on the site: **Edit courses → Import courses**, choose `courses.zip`, and press Import. Lessons arrive as drafts unless you tick "Publish the lessons straight away". Images that lived on other websites become links marked "[Image: …]"; re-upload them in the editor.
+The converter is `src/lib/moodle.ts`. A command-line version is in `tools/moodle/`; it makes an Echo Sierra course file (.zip) that the same Import button accepts.
 
 ## Run it on your own computer
 

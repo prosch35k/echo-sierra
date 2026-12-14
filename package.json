@@ -26,10 +26,10 @@
     "@tiptap/static-renderer": "^3.35.2",
     "astro": "^7.5.1",
     "fflate": "^0.8.4",
-    "marked": "^18.4.1"
+    "marked": "^18.4.1",
+    "@tiptap/html": "^3.35.2"
   },
   "devDependencies": {
-    "@tiptap/html": "^3.35.2",
     "cf": "^1.1.0",
     "happy-dom": "^21.0.4"
   }
