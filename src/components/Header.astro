@@ -32,7 +32,7 @@ const home = url('');
     </nav>
 
     <div class="actions">
-      <a class="dash-link in-link" href={url('learn/')}>Courses</a>
+      <a class="dash-link in-link" href={url('learn/')}>My Courses</a>
       <a class="dash-link out-link" href="/login/">Log in</a>
       <a class="btn btn-primary btn-small getstarted" href={url('get-started/')}>Get Started</a>
       <details class="me bell">
@@ -59,7 +59,7 @@ const home = url('');
             <span class="data small muted" data-me-sub>{user ? `${user.cid} · ${ROLE[user.role]}${user.role === 'student' && user.training ? ` · ${user.training}` : ''}` : ''}</span>
           </div>
           <a href="/account/">Personal details</a>
-          <a href="/learn/">Courses</a>
+          <a href="/learn/">My Courses</a>
           <a href="/admin/courses/" class="staff-only">Edit courses</a>
           <a href="/admin/people/" class="staff-only">People</a>
           <form method="post" action="/auth/logout"><button type="submit">Log out</button></form>
@@ -71,7 +71,7 @@ const home = url('');
         </summary>
         <ul>
           {nav.map((n) => <li><a href={`${home}#${n.href}`}>{n.label}</a></li>)}
-          <li class="in-only"><a href={url('learn/')}>Courses</a></li>
+          <li class="in-only"><a href={url('learn/')}>My Courses</a></li>
           <li class="in-only"><a href="/account/">Personal details</a></li>
           <li class="out-only"><a href="/login/">Log in</a></li>
         </ul>
