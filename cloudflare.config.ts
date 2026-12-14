@@ -20,6 +20,9 @@ export default defineConfig(() => ({
       // CIDs that are always training staff (comma separated). Can be overridden with the GitHub variable ADMIN_CIDS,
       // e.g. to add a VATSIM test account while testing. Everyone else is given a role by staff.
       ADMIN_CIDS: bindings.text(process.env.ADMIN_CIDS || '1584282'),
+      // Temporary test login on the real site, for before the VATSIM client exists. When this secret is set,
+      // the login page offers a test login that asks for it. Delete the secret to switch the test login off.
+      TEST_LOGIN_KEY: bindings.secret(),
       // Local test login with made-up users. Never set this to "1" on the real site.
       // Only switched on by `npm run dev:test` on your own computer (or ES_DEV_LOGIN=1).
       DEV_LOGIN: bindings.text(process.env.ES_DEV_LOGIN === '1' || process.env.npm_lifecycle_event === 'dev:test' ? '1' : '0'),

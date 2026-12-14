@@ -1,7 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import '../styles/app.css';
-import { env } from 'cloudflare:workers';
+import { testLoginOn, needsKey } from '../server/testlogin';
 import { vatsimConfigured, safeNext } from '../server/vatsim';
 import { TRAININGS } from '../server/trainings';
 export const prerender = false;
@@ -9,7 +9,8 @@ export const prerender = false;
 const next = safeNext(Astro.url.searchParams.get('next'));
 if (Astro.locals.user) return Astro.redirect(next);
 const error = Astro.url.searchParams.get('error');
-const dev = env.DEV_LOGIN === '1';
+const dev = testLoginOn();
+const askKey = needsKey();
 const ready = vatsimConfigured();
 const testUsers = [
   { cid: 1584282, name: 'Rui Feng', role: 'staff', training: '' },
@@ -35,7 +36,14 @@ const testUsers = [
         dev && (
           <section class="dev">
             <h2>Test login</h2>
-            <p class="small muted">Only shown when testing on your own computer. Pick someone to log in as.</p>
+            {askKey ? (
+              <>
+                <p class="small muted">Temporary, until the VATSIM login is connected. Enter the test key, then pick someone to log in as.</p>
+                <label class="field">Test key<input id="tkey" type="password" autocomplete="off" required /></label>
+              </>
+            ) : (
+              <p class="small muted">Only shown when testing on your own computer. Pick someone to log in as.</p>
+            )}
             <div class="test-users">
               {testUsers.map((u) => (
                 <form method="post" action="/auth/dev">
@@ -44,6 +52,7 @@ const testUsers = [
                   <input type="hidden" name="role" value={u.role} />
                   <input type="hidden" name="training" value={u.training} />
                   <input type="hidden" name="next" value={next} />
+                  <input type="hidden" name="key" class="k" />
                   <button class="tu" type="submit">
                     <b>{u.name}</b>
                     <span class="data muted">
@@ -58,6 +67,7 @@ const testUsers = [
               <summary class="small">Someone else</summary>
               <form method="post" action="/auth/dev" class="custom">
                 <input type="hidden" name="next" value={next} />
+                <input type="hidden" name="key" class="k" />
                 <label class="field">CID<input name="cid" type="number" required value="1700001" /></label>
                 <label class="field">Name<input name="name" type="text" required value="Test Student" /></label>
                 <label class="field">
@@ -84,6 +94,21 @@ const testUsers = [
     </div>
   </div>
 </Base>
+
+<script>
+  // One key box for all the test-login buttons.
+  const key = document.getElementById('tkey') as HTMLInputElement | null;
+  document.querySelectorAll<HTMLFormElement>('form[action="/auth/dev"]').forEach((f) =>
+    f.addEventListener('submit', (e) => {
+      if (key && !key.value) {
+        e.preventDefault();
+        key.focus();
+        return;
+      }
+      (f.querySelector('.k') as HTMLInputElement).value = key?.value ?? '';
+    }),
+  );
+</script>
 
 <style>
   .login {

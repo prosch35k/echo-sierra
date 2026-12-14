@@ -4,6 +4,7 @@ name: Deploy to Cloudflare
 # Settings > Secrets and variables > Actions:
 #   Secrets:   CLOUDFLARE_API_TOKEN   a Cloudflare API token that can edit Workers, D1 and R2
 #              VATSIM_CLIENT_SECRET   the secret of the VATSIM Connect client
+#              TEST_LOGIN_KEY         (temporary) a long password that unlocks the test login; delete it to turn that off
 #   Variables: VATSIM_CLIENT_ID       the id of the VATSIM Connect client
 #              VATSIM_AUTH_URL        https://auth-dev.vatsim.net for testing, https://auth.vatsim.net for real
 #              ADMIN_CIDS             (optional) CIDs that are always training staff, comma separated
@@ -36,10 +37,11 @@ jobs:
           # Not secret: it only says which Cloudflare account to deploy to.
           CLOUDFLARE_ACCOUNT_ID: 7102124f355ad2d9145e34dc0544f97f
           VATSIM_CLIENT_SECRET: ${{ secrets.VATSIM_CLIENT_SECRET }}
+          TEST_LOGIN_KEY: ${{ secrets.TEST_LOGIN_KEY }}
           VATSIM_CLIENT_ID: ${{ vars.VATSIM_CLIENT_ID }}
           VATSIM_AUTH_URL: ${{ vars.VATSIM_AUTH_URL }}
           ADMIN_CIDS: ${{ vars.ADMIN_CIDS }}
         run: |
-          printf 'VATSIM_CLIENT_SECRET=%s\n' "$VATSIM_CLIENT_SECRET" > .secrets
+          printf 'VATSIM_CLIENT_SECRET=%s\nTEST_LOGIN_KEY=%s\n' "$VATSIM_CLIENT_SECRET" "$TEST_LOGIN_KEY" > .secrets
           npx cf deploy --secrets-file .secrets
           rm -f .secrets

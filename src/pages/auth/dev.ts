@@ -1,17 +1,18 @@
 import type { APIRoute } from 'astro';
-import { env } from 'cloudflare:workers';
+import { keyOk, testLoginOn } from '../../server/testlogin';
 import { signIn } from '../../server/auth';
 import { db } from '../../server/db';
 import { safeNext } from '../../server/vatsim';
 export const prerender = false;
 
-/** Test login with made-up people. Only works when DEV_LOGIN is "1" (on your own computer). */
+/** Test login: on your own computer, or on the real site with the TEST_LOGIN_KEY secret. */
 export const POST: APIRoute = async ({ request, url, cookies, redirect }) => {
-  if (env.DEV_LOGIN !== '1') return new Response('Not found', { status: 404 });
+  if (!testLoginOn()) return new Response('Not found', { status: 404 });
   const f = await request.formData();
+  if (!(await keyOk(String(f.get('key') ?? '')))) return redirect('/login/?error=' + encodeURIComponent('Wrong test key.'));
   const cid = Number(f.get('cid'));
   const name = String(f.get('name') || `Test user ${cid}`);
-  const role = String(f.get('role') || 'student');
+  const role = ['student', 'mentor', 'staff'].includes(String(f.get('role'))) ? String(f.get('role')) : 'student';
   const training = String(f.get('training') || '') || null;
   if (!cid) return redirect('/login/');
   await signIn(cookies, url.protocol === 'https:', { cid, name, rating: String(f.get('rating') || 'OBS') });
