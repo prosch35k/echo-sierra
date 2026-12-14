@@ -6,7 +6,8 @@ import { trainings } from '../../../server/trainings';
 import { body, handle, json, need } from '../../../server/http';
 export const prerender = false;
 
-type LessonIn = { type?: 'lesson'; title: string; blocks: unknown };
+/** hidden: it was hidden in Moodle, so it's imported as a draft even when publishing. */
+type LessonIn = { type?: 'lesson'; title: string; blocks: unknown; hidden?: boolean };
 type SectionIn = { type: 'section'; title: string; items: ItemIn[] };
 type ItemIn = LessonIn | SectionIn;
 /** Version 1 files have a flat `lessons` list; version 2 a tree of sections and lessons in `items`. */
@@ -33,6 +34,7 @@ export const POST: APIRoute = ({ request, locals }) =>
         .first<{ id: number }>();
       const used = new Set<string>();
       const stmts: D1PreparedStatement[] = [];
+      const sizes: number[] = [];
       let count = 0;
       const addLesson = (l: LessonIn, sectionId: number | null, pos: number) => {
         const lt = String(l.title ?? '').trim().slice(0, 200) || `Lesson ${count + 1}`;
@@ -40,14 +42,16 @@ export const POST: APIRoute = ({ request, locals }) =>
         for (let k = 2; used.has(ls); k++) ls = `${slugify(lt)}-${k}`;
         used.add(ls);
         const blocks = JSON.stringify(cleanBlocks(l.blocks));
+        const pub = Boolean(b.publish) && !l.hidden;
         count++;
+        sizes.push(blocks.length * (pub ? 2 : 1));
         stmts.push(
           d
             .prepare(
               `INSERT INTO lessons (course_id, section_id, slug, title, position, blocks, published_title, published_blocks, updated_by, updated_at, published_at)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             )
-            .bind(row!.id, sectionId, ls, lt, pos, blocks, b.publish ? lt : null, b.publish ? blocks : null, u.cid, t, b.publish ? t : null),
+            .bind(row!.id, sectionId, ls, lt, pos, blocks, pub ? lt : null, pub ? blocks : null, u.cid, t, pub ? t : null),
         );
       };
       const addItems = async (items: ItemIn[], sectionId: number | null, depth: number) => {
@@ -63,7 +67,19 @@ export const POST: APIRoute = ({ request, locals }) =>
         }
       };
       await addItems(Array.isArray(c.items) ? c.items : Array.isArray(c.lessons) ? c.lessons : [], null, 0);
-      for (let i = 0; i < stmts.length; i += 50) await d.batch(stmts.slice(i, i + 50));
+      // Send the lessons in batches small enough for the database (tests with question pools can be large).
+      let batch: D1PreparedStatement[] = [];
+      let bytes = 0;
+      for (const [k, st] of stmts.entries()) {
+        batch.push(st);
+        bytes += sizes[k];
+        if (batch.length >= 50 || bytes > 1_500_000) {
+          await d.batch(batch);
+          batch = [];
+          bytes = 0;
+        }
+      }
+      if (batch.length) await d.batch(batch);
       made.push({ id: row!.id, title, lessons: count });
     }
     return json({ ok: true, courses: made });

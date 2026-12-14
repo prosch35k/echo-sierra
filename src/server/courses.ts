@@ -95,7 +95,7 @@ export async function outline(courseId: number, cid: number, all = false) {
       .prepare(
         `SELECT l.id, l.slug, ${all ? 'l.title' : 'coalesce(l.published_title, l.title)'} AS title, l.position, l.section_id, l.updated_at,
           (SELECT completed_at FROM progress p WHERE p.lesson_id = l.id AND p.cid = ?2) AS done,
-          (SELECT max(score * 100 / max(total, 1)) FROM quiz_attempts q WHERE q.lesson_id = l.id AND q.cid = ?2) AS best,
+          (SELECT round(max(score * 100.0 / max(total, 1))) FROM test_attempts q WHERE q.lesson_id = l.id AND q.cid = ?2 AND q.status = 'marked' AND q.preview = 0) AS best,
           CASE WHEN l.published_blocks IS NULL THEN 'draft'
                WHEN l.published_blocks = l.blocks AND l.published_title = l.title THEN 'published' ELSE 'changed' END AS state
          FROM lessons l WHERE l.course_id = ?1 ${all ? '' : 'AND l.published_blocks IS NOT NULL'}`,

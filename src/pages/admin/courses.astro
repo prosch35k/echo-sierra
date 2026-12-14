@@ -233,7 +233,7 @@ const lessons = ol?.lessons ?? [];
               <legend>Sections to import</legend>
               <div id="impSecs"></div>
             </fieldset>
-            <p class="small muted">Quizzes and books are not imported.</p>
+            <p class="small muted">Quizzes come with their questions and become tests. Books are not imported. Anything hidden in Moodle arrives as a draft.</p>
           </div>
           <label class="small chk"><input type="checkbox" id="impPub" /> Publish the lessons straight away</label>
           <div class="impbtns">
@@ -496,7 +496,7 @@ const lessons = ol?.lessons ?? [];
       $('impSecs').innerHTML = sections
         .map(
           (x) =>
-            `<label class="small chk"><input type="checkbox" value="${esc(x.id)}" ${x.lessons && !SKIP_HINT.test(x.title) ? 'checked' : ''} ${x.lessons ? '' : 'disabled'}> ${esc(x.title)} <span class="muted">(${x.lessons} ${x.lessons === 1 ? 'page' : 'pages'})</span></label>`,
+            `<label class="small chk"><input type="checkbox" value="${esc(x.id)}" ${x.lessons && !SKIP_HINT.test(x.title) ? 'checked' : ''} ${x.lessons ? '' : 'disabled'}> ${esc(x.title)} <span class="muted">(${x.lessons} ${x.lessons === 1 ? 'item' : 'items'})</span></label>`,
         )
         .join('');
       $('impMoodle').hidden = false;

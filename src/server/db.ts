@@ -171,6 +171,38 @@ const MIGRATIONS: string[] = [
   `
   DELETE FROM user_trainings WHERE cid IN (SELECT cid FROM users WHERE role = 'staff')
   `,
+  // 9: tests and practice quizzes: each attempt keeps the questions it was given, the answers and the marks
+  `
+  CREATE TABLE test_attempts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    cid INTEGER NOT NULL REFERENCES users(cid) ON DELETE CASCADE,
+    lesson_id INTEGER NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
+    block_id TEXT NOT NULL,
+    mode TEXT NOT NULL,
+    preview INTEGER NOT NULL DEFAULT 0,
+    questions TEXT NOT NULL,
+    answers TEXT NOT NULL DEFAULT '[]',
+    marks TEXT NOT NULL DEFAULT '[]',
+    comments TEXT NOT NULL DEFAULT '[]',
+    score REAL,
+    total REAL NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'submitted', 'marked')),
+    started_at INTEGER NOT NULL,
+    due_at INTEGER,
+    submitted_at INTEGER,
+    marked_at INTEGER,
+    marked_by INTEGER
+  );
+  CREATE INDEX test_attempts_who ON test_attempts(cid, lesson_id, block_id);
+  CREATE INDEX test_attempts_status ON test_attempts(status, submitted_at);
+  CREATE TABLE test_grants (
+    cid INTEGER NOT NULL REFERENCES users(cid) ON DELETE CASCADE,
+    lesson_id INTEGER NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
+    block_id TEXT NOT NULL,
+    extra INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (cid, lesson_id, block_id)
+  )
+  `,
 ];
 
 let ready: Promise<void> | null = null;

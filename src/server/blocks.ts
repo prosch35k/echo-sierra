@@ -6,22 +6,31 @@ import { Marked, type Tokens } from 'marked';
 import { renderToHTMLString } from '@tiptap/static-renderer/pm/html-string';
 import { cleanDoc, extensions, type Doc } from '../lib/richtext';
 import { ICONS } from '../lib/icons';
+import { cleanItems, cleanPools, type Item, type Pool } from '../lib/quiz';
 
 export type Block =
   | { id: string; type: 'text'; md: string; doc?: Doc }
   | { id: string; type: 'callout'; tone: 'note' | 'important'; md: string; doc?: Doc }
   | { id: string; type: 'image'; key: string; alt: string; caption: string }
   | { id: string; type: 'video'; url: string; caption: string }
-  | { id: string; type: 'quiz'; title: string; questions: Question[] }
+  | {
+      id: string;
+      type: 'quiz';
+      title: string;
+      /** practice: answers shown straight away, retake any time. test: limited attempts, marked, a pass mark. */
+      mode: 'practice' | 'test';
+      intro: Doc | null;
+      items: Item[];
+      pools: Pool[];
+      /** Tests only. 0 attempts = unlimited, 0 minutes = no time limit, pass in percent. */
+      attempts: number;
+      minutes: number;
+      pass: number;
+      shuffle: boolean;
+    }
   | { id: string; type: 'sim'; title: string; scenario: string; md: string; doc?: Doc }
   | { id: string; type: 'booking'; title: string; md: string; doc?: Doc };
 
-export interface Question {
-  q: string;
-  options: string[];
-  correct: number;
-  explain: string;
-}
 
 /** Simulator scenarios a lesson can send students to. Keep in step with echo-sierra-sim. */
 export const SCENARIOS: { id: string; name: string }[] = [
@@ -114,16 +123,7 @@ export function cleanBlocks(input: unknown): Block[] {
       case 'sim':
         return { id, type: 'sim', title: str(b.title, 200), scenario: SCENARIOS.some((s) => s.id === b.scenario) ? b.scenario : SCENARIOS[0].id, ...richIn(b, 4000) };
       case 'quiz':
-        return {
-          id,
-          type: 'quiz',
-          title: str(b.title, 200),
-          questions: (Array.isArray(b.questions) ? b.questions : []).slice(0, 50).map((q: any) => {
-            const options = (Array.isArray(q?.options) ? q.options : []).slice(0, 8).map((o: unknown) => str(o, 500));
-            const correct = Number.isInteger(q?.correct) && q.correct >= 0 && q.correct < options.length ? q.correct : 0;
-            return { q: str(q?.q, 1000), options, correct, explain: str(q?.explain, 2000) };
-          }),
-        };
+        return quizIn(id, b);
       default:
         throw new Error(`Unknown block type: ${String(b?.type)}`);
     }
@@ -132,18 +132,36 @@ export function cleanBlocks(input: unknown): Block[] {
 
 export const parseBlocks = (json: string | null | undefined): Block[] => {
   try {
-    return JSON.parse(json || '[]');
+    const list = JSON.parse(json || '[]') as any[];
+    // Quizzes saved in the old format are read as the new one.
+    return list.map((b) => (b?.type === 'quiz' && !Array.isArray(b.items) ? quizIn(b.id, b) : b));
   } catch {
     return [];
   }
 };
 
-/** Quizzes as students see them: without the answers. */
-export const quizForStudent = (b: Extract<Block, { type: 'quiz' }>) => ({
-  id: b.id,
-  title: b.title,
-  questions: b.questions.map((q) => ({ q: q.q, options: q.options })),
-});
+export type QuizBlock = Extract<Block, { type: 'quiz' }>;
+const int = (v: unknown, lo: number, hi: number, d: number) => (Number.isFinite(Number(v)) ? Math.min(hi, Math.max(lo, Math.round(Number(v)))) : d);
+
+/** A quiz block, also from the old format ({ title, questions: [{ q, options, correct }] }). */
+export function quizIn(id: string, b: any): QuizBlock {
+  return {
+    id,
+    type: 'quiz',
+    title: str(b?.title, 200),
+    mode: b?.mode === 'test' ? 'test' : 'practice',
+    intro: b?.intro ? cleanDoc(b.intro) : null,
+    items: cleanItems(b?.items ?? b?.questions, (d) => cleanDoc(d)),
+    pools: cleanPools(b?.pools, (d) => cleanDoc(d)),
+    attempts: int(b?.attempts, 0, 99, 0),
+    minutes: int(b?.minutes, 0, 1440, 0),
+    pass: int(b?.pass, 0, 100, 0),
+    shuffle: b?.shuffle !== false,
+  };
+}
+
+/** Rich text to HTML, for question texts. */
+export const docHtml = (d: Doc | null) => (d ? rich({ md: '', doc: d }) : '');
 
 /** Turn a lesson into HTML for reading. Quizzes are filled in by the page script. */
 export function renderBlocks(blocks: Block[], opts: { simBase: string; mediaBase: string }) {

@@ -1,0 +1,188 @@
+---
+/** Mark one handed-in test: the student's answers, the automatic marks, and a mark and comment per question. */
+import Base from '../../../layouts/Base.astro';
+import '../../../styles/app.css';
+import { db } from '../../../server/db';
+import { canSeeAll } from '../../../server/auth';
+import { attemptView, extraAttempts, type AttemptRow } from '../../../server/tests';
+import { parseBlocks, type QuizBlock } from '../../../server/blocks';
+export const prerender = false;
+
+const u = Astro.locals.user;
+if (!u) return Astro.redirect('/login/?next=' + encodeURIComponent(Astro.url.pathname));
+if (!canSeeAll(u)) return new Response('Only mentors and training staff can see this page.', { status: 403 });
+const a = await db().prepare('SELECT * FROM test_attempts WHERE id = ?').bind(Number(Astro.params.id)).first<AttemptRow>();
+if (!a || a.status === 'open') return new Response('Not found', { status: 404 });
+const info = await db()
+  .prepare(
+    `SELECT coalesce(nullif(u.name, ''), 'CID ' || u.cid) AS name, u.cid, l.title, l.slug, l.published_blocks, l.blocks, c.title AS course, c.slug AS cslug,
+       coalesce(nullif(m.name, ''), '') AS marker
+     FROM users u, lessons l JOIN courses c ON c.id = l.course_id LEFT JOIN users m ON m.cid = ?3
+     WHERE u.cid = ?1 AND l.id = ?2`,
+  )
+  .bind(a.cid, a.lesson_id, a.marked_by)
+  .first<{ name: string; cid: number; title: string; slug: string; published_blocks: string | null; blocks: string; course: string; cslug: string; marker: string }>();
+const quiz = parseBlocks(info?.published_blocks ?? info?.blocks).find((x) => x.id === a.block_id && x.type === 'quiz') as QuizBlock | undefined;
+const { results: tries } = await db()
+  .prepare("SELECT count(*) n FROM test_attempts WHERE cid = ? AND lesson_id = ? AND block_id = ? AND preview = 0")
+  .bind(a.cid, a.lesson_id, a.block_id)
+  .all<{ n: number }>();
+const allowed = quiz?.attempts ? quiz.attempts + (await extraAttempts(a.cid, a.lesson_id, a.block_id)) : 0;
+const view = attemptView(a, { reveal: true, marker: true });
+const M = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+const when = (t: number | null) => {
+  if (!t) return '';
+  const d = new Date(t * 1000);
+  return `${String(d.getUTCDate()).padStart(2, '0')} ${M[d.getUTCMonth()]} ${d.getUTCFullYear()} ${String(d.getUTCHours()).padStart(2, '0')}${String(d.getUTCMinutes()).padStart(2, '0')}Z`;
+};
+---
+
+<Base title={`Marking: ${info?.title ?? 'test'} · Echo Sierra`} user={u}>
+  <div class="app">
+    <header class="page-head wrap narrow tight">
+      <p class="crumb data"><a href="/admin/marking/">Marking</a> / {info?.course}</p>
+      <h1>{info?.name}: {info?.title}</h1>
+      <p class="small muted mk-meta">
+        CID {info?.cid} · handed in {when(a.submitted_at)} · attempt {tries[0]?.n ?? 1}{allowed ? ` of ${allowed} allowed` : ''}
+        {a.status === 'marked' && info?.marker && ` · marked by ${info.marker} ${when(a.marked_at)}`}
+        {quiz?.pass ? ` · pass mark ${quiz.pass}%` : ''}
+      </p>
+    </header>
+    <section class="section wrap narrow">
+      <div class="b-quiz mk">
+        <div class="mk-sum" role="status"><span data-sum></span><span class="small muted" data-pass></span></div>
+        <div class="tq-list" id="mk-list"></div>
+        <div class="quiz-foot">
+          <button type="button" class="btn btn-primary btn-small" id="mk-save">{a.status === 'submitted' ? 'Save marks and tell the student' : 'Update marks'}</button>
+          {allowed > 0 && <button type="button" class="btn btn-quiet btn-small" id="mk-grant">Give one more attempt</button>}
+          <span class="small muted" id="mk-msg" role="status"></span>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script type="application/json" id="mk-data" set:html={JSON.stringify({ view, pass: quiz?.pass ?? 0 }).replace(/</g, '\\u003c')} />
+</Base>
+
+<script>
+  import { questionCard, type AttemptView } from '../../../lib/testRunner';
+  const { view, pass } = JSON.parse(document.getElementById('mk-data')!.textContent!) as { view: AttemptView; pass: number };
+  const list = document.getElementById('mk-list')!;
+  const marks: (number | null)[] = view.questions.map((_, k) => view.marks[k] ?? null);
+  const comments: string[] = view.questions.map((_, k) => view.comments[k] ?? '');
+  const total = view.total;
+  const sum = () => {
+    const got = marks.reduce<number>((t, m) => t + (m ?? 0), 0);
+    const left = view.questions.filter((q, k) => q.t !== 'info' && marks[k] === null).length;
+    const p = total ? Math.round((got / total) * 1000) / 10 : 100;
+    document.querySelector('[data-sum]')!.innerHTML = `<b>${Math.round(got * 100) / 100} of ${total} points (${p}%)</b>`;
+    document.querySelector('[data-pass]')!.textContent = left ? `${left} question${left === 1 ? '' : 's'} still to mark` : pass ? (p >= pass ? 'Passed' : 'Not passed') : '';
+  };
+  view.questions.forEach((q, k) => {
+    const card = questionCard(q, view.answers[k] ?? null, {
+      k,
+      seed: view.seed,
+      readonly: true,
+      right: view.right?.[k] ?? null,
+      graderInfo: view.graderInfo?.[k] ?? '',
+      marker: true,
+    }, () => {});
+    if (q.t !== 'info') {
+      const row = document.createElement('div');
+      row.className = `mk-row${q.t === 'essay' ? ' essay' : ''}`;
+      row.innerHTML = `<label class="field mk-pts"><span>Mark</span><span class="mk-in"><input type="number" min="0" max="${q.points}" step="any" value="${marks[k] ?? ''}" ${q.t === 'essay' && marks[k] === null ? 'placeholder="?"' : ''}> / ${q.points}</span></label>
+        <label class="field mk-c"><span>Comment for the student <span class="hint">(optional)</span></span><textarea rows="${q.t === 'essay' ? 3 : 1}">${comments[k].replace(/</g, '&lt;')}</textarea></label>
+        ${q.t !== 'essay' ? '<p class="small muted mk-auto">Marked automatically. Change it if needed.</p>' : ''}`;
+      const inp = row.querySelector('input')!;
+      inp.addEventListener('input', () => {
+        marks[k] = inp.value === '' ? null : Math.min(q.points, Math.max(0, Number(inp.value)));
+        sum();
+      });
+      row.querySelector('textarea')!.addEventListener('input', (e) => (comments[k] = (e.target as HTMLTextAreaElement).value));
+      card.append(row);
+    }
+    list.append(card);
+  });
+  sum();
+  const msg = document.getElementById('mk-msg')!;
+  const post = async (body: object) => {
+    const r = await fetch('/api/admin/marking', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (!r.ok) throw new Error(await r.text());
+    return r.json();
+  };
+  document.getElementById('mk-save')!.addEventListener('click', async () => {
+    try {
+      msg.textContent = 'Saving…';
+      await post({ action: 'mark', attempt: view.id, marks, comments });
+      location.href = '/admin/marking/?marked=1';
+    } catch (e) {
+      msg.textContent = (e as Error).message;
+    }
+  });
+  document.getElementById('mk-grant')?.addEventListener('click', async () => {
+    if (!confirm('Give this student one more attempt at this test?')) return;
+    try {
+      await post({ action: 'grant', attempt: view.id });
+      msg.textContent = 'Done. The student has one more attempt and got a notification.';
+    } catch (e) {
+      msg.textContent = (e as Error).message;
+    }
+  });
+</script>
+
+<style>
+  .tight {
+    padding-block: clamp(1.25rem, 0.75rem + 1.5vw, 2rem) 1rem;
+  }
+  .mk-meta {
+    margin-top: 0.5rem;
+  }
+  .mk-sum {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 1rem;
+    align-items: baseline;
+    padding: 0.7rem 0.9rem;
+    background: var(--paper);
+    border-radius: 4px;
+    position: sticky;
+    top: 4.4rem;
+    z-index: 5;
+  }
+  :global(.mk-row) {
+    display: grid;
+    grid-template-columns: 8rem minmax(0, 1fr);
+    gap: 0.4rem 1rem;
+    align-items: start;
+    margin-top: 0.8rem;
+    padding: 0.7rem 0.8rem;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    background: #fbfcfd;
+  }
+  :global(.mk-row.essay) {
+    border-color: var(--magenta);
+    background: var(--magenta-soft);
+  }
+  :global(.mk-in) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-weight: 500;
+  }
+  :global(.app .mk-in input) {
+    width: 4.5rem;
+    min-width: 0;
+  }
+  :global(.mk-c textarea) {
+    width: 100%;
+  }
+  :global(.mk-auto) {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+  @media (max-width: 600px) {
+    :global(.mk-row) {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

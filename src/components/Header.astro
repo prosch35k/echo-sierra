@@ -21,7 +21,7 @@ const nav = [
 const home = url('');
 ---
 
-<header class="site-header" data-auth={known ? (user ? 'in' : 'out') : 'unknown'} data-staff={user?.role === 'staff' ? '1' : undefined}>
+<header class="site-header" data-auth={known ? (user ? 'in' : 'out') : 'unknown'} data-staff={user?.role === 'staff' ? '1' : undefined} data-marker={user && user.role !== 'student' ? '1' : undefined}>
   <div class="wrap bar">
     <a class="home" href={home} aria-label="Echo Sierra, home"><Logo /></a>
 
@@ -60,6 +60,7 @@ const home = url('');
           </div>
           <a href="/account/">Personal details</a>
           <a href="/learn/">My Courses</a>
+          <a href="/admin/marking/" class="marker-only">Marking</a>
           <a href="/admin/courses/" class="staff-only">Edit courses</a>
           <a href="/admin/trainings/" class="staff-only">Trainings</a>
           <a href="/admin/people/" class="staff-only">People</a>
@@ -93,6 +94,7 @@ const home = url('');
         header.querySelector('[data-me-name]')!.textContent = u.name;
         header.querySelector('[data-me-sub]')!.textContent = `${u.cid} · ${role}${u.role === 'student' && u.trainings?.length ? ` · ${u.trainings.join(', ')}` : ''}`;
         if (u.role === 'staff') header.dataset.staff = '1';
+        if (u.role !== 'student') header.dataset.marker = '1';
         header.dataset.auth = 'in';
       })
       .catch(() => (header.dataset.auth = 'out'));
@@ -322,6 +324,12 @@ const home = url('');
     display: none !important;
   }
   .site-header[data-staff='1'] .staff-only {
+    display: block !important;
+  }
+  .marker-only {
+    display: none !important;
+  }
+  .site-header[data-marker='1'] .marker-only {
     display: block !important;
   }
   .dash-link {
