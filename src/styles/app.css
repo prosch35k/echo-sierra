@@ -200,6 +200,22 @@
 .prose th {
   background: var(--paper-2);
 }
+.prose td,
+.prose th {
+  vertical-align: top;
+}
+.prose td > p,
+.prose th > p,
+.prose li > p {
+  margin: 0;
+}
+.prose mark {
+  border-radius: 2px;
+  padding: 0 0.1em;
+}
+.prose img {
+  border-radius: 3px;
+}
 .prose img {
   max-width: 100%;
   height: auto;

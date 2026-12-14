@@ -3,14 +3,16 @@
  * they are stored as JSON in the database and turned into HTML here.
  */
 import { Marked, type Tokens } from 'marked';
+import { renderToHTMLString } from '@tiptap/static-renderer/pm/html-string';
+import { cleanDoc, extensions, type Doc } from '../lib/richtext';
 
 export type Block =
-  | { id: string; type: 'text'; md: string }
-  | { id: string; type: 'callout'; tone: 'note' | 'important'; md: string }
+  | { id: string; type: 'text'; md: string; doc?: Doc }
+  | { id: string; type: 'callout'; tone: 'note' | 'important'; md: string; doc?: Doc }
   | { id: string; type: 'image'; key: string; alt: string; caption: string }
   | { id: string; type: 'video'; url: string; caption: string }
   | { id: string; type: 'quiz'; title: string; questions: Question[] }
-  | { id: string; type: 'sim'; title: string; scenario: string; md: string };
+  | { id: string; type: 'sim'; title: string; scenario: string; md: string; doc?: Doc };
 
 export interface Question {
   q: string;
@@ -74,6 +76,23 @@ export function videoEmbed(url: string): string | null {
 
 const str = (v: unknown, max = 20000) => String(v ?? '').slice(0, max);
 
+/** Rich text from the editor (JSON), or Markdown for lessons written before it. */
+const richIn = (b: any, max: number) => {
+  const doc = b?.doc ? cleanDoc(b.doc) : null;
+  return doc ? { md: '', doc } : { md: str(b?.md, max) };
+};
+const EXT = extensions();
+export function rich(b: { md: string; doc?: Doc }) {
+  if (b.doc) {
+    try {
+      return renderToHTMLString({ content: b.doc as any, extensions: EXT });
+    } catch {
+      return '';
+    }
+  }
+  return markdown(b.md);
+}
+
 /** Check and tidy blocks sent from the editor before they are saved. */
 export function cleanBlocks(input: unknown): Block[] {
   if (!Array.isArray(input)) throw new Error('Lesson content is not a list of blocks.');
@@ -81,15 +100,15 @@ export function cleanBlocks(input: unknown): Block[] {
     const id = /^[\w-]{1,40}$/.test(b?.id) ? b.id : `b${Date.now().toString(36)}${i}`;
     switch (b?.type) {
       case 'text':
-        return { id, type: 'text', md: str(b.md) };
+        return { id, type: 'text', ...richIn(b, 20000) };
       case 'callout':
-        return { id, type: 'callout', tone: b.tone === 'important' ? 'important' : 'note', md: str(b.md, 4000) };
+        return { id, type: 'callout', tone: b.tone === 'important' ? 'important' : 'note', ...richIn(b, 4000) };
       case 'image':
         return { id, type: 'image', key: /^[\w./-]{1,120}$/.test(b.key) ? b.key : '', alt: str(b.alt, 300), caption: str(b.caption, 500) };
       case 'video':
         return { id, type: 'video', url: str(b.url, 500), caption: str(b.caption, 500) };
       case 'sim':
-        return { id, type: 'sim', title: str(b.title, 200), scenario: SCENARIOS.some((s) => s.id === b.scenario) ? b.scenario : SCENARIOS[0].id, md: str(b.md, 4000) };
+        return { id, type: 'sim', title: str(b.title, 200), scenario: SCENARIOS.some((s) => s.id === b.scenario) ? b.scenario : SCENARIOS[0].id, ...richIn(b, 4000) };
       case 'quiz':
         return {
           id,
@@ -128,9 +147,9 @@ export function renderBlocks(blocks: Block[], opts: { simBase: string; mediaBase
     .map((b) => {
       switch (b.type) {
         case 'text':
-          return `<div class="b-text prose">${markdown(b.md)}</div>`;
+          return `<div class="b-text prose">${rich(b)}</div>`;
         case 'callout':
-          return `<aside class="b-callout ${b.tone}"><p class="b-k">${b.tone === 'important' ? 'Important' : 'Note'}</p><div class="prose">${markdown(b.md)}</div></aside>`;
+          return `<aside class="b-callout ${b.tone}"><p class="b-k">${b.tone === 'important' ? 'Important' : 'Note'}</p><div class="prose">${rich(b)}</div></aside>`;
         case 'image':
           return b.key
             ? `<figure class="b-image"><img src="${esc(opts.mediaBase + b.key)}" alt="${esc(b.alt)}" loading="lazy">${b.caption ? `<figcaption>${esc(b.caption)}</figcaption>` : ''}</figure>`
@@ -146,7 +165,7 @@ export function renderBlocks(blocks: Block[], opts: { simBase: string; mediaBase
         }
         case 'sim': {
           const sc = SCENARIOS.find((s) => s.id === b.scenario);
-          return `<section class="b-sim"><p class="b-k">Simulator exercise</p><h3>${esc(b.title || sc?.name || 'Exercise')}</h3>${b.md ? `<div class="prose">${markdown(b.md)}</div>` : ''}
+          return `<section class="b-sim"><p class="b-k">Simulator exercise</p><h3>${esc(b.title || sc?.name || 'Exercise')}</h3>${b.md || b.doc ? `<div class="prose">${rich(b)}</div>` : ''}
             <p class="b-sim-row"><a class="btn btn-primary btn-small" href="${esc(opts.simBase)}?s=${encodeURIComponent(b.scenario)}" target="_blank" rel="noopener">Open the simulator</a><span class="muted">Scenario: ${esc(sc?.name ?? b.scenario)}. Practice only: this does not count as a training session.</span></p></section>`;
         }
         case 'quiz':

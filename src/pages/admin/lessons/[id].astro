@@ -83,7 +83,7 @@ const state = {
         <section class="panel help">
           <h2 class="h">Writing text</h2>
           <p class="small muted">
-            Text looks the way students will see it. Use the buttons above each text box, or shortcuts: <code>Ctrl+B</code> bold, <code>Ctrl+I</code> italic. Typing <code>## </code> at the start of a line makes a heading and <code>- </code> a list. Pasting from Word or Google Docs keeps headings, lists and links.
+            Text looks the way students will see it. Use the toolbar above each text box; the <b>?</b> button lists the keyboard shortcuts. Pasting from Word or Google Docs keeps headings, lists and links.
           </p>
         </section>
         <button class="linkish danger small" type="button" id="delete">Delete this lesson</button>
@@ -96,18 +96,16 @@ const state = {
 <script>
   import { videoEmbed } from '../../../server/blocks';
   import { Editor } from '@tiptap/core';
-  import StarterKit from '@tiptap/starter-kit';
-  import { Markdown } from '@tiptap/markdown';
-  import { TableKit } from '@tiptap/extension-table';
+  import { extensions, TEXT_COLORS, HIGHLIGHTS } from '../../../lib/richtext';
 
   type Q = { q: string; options: string[]; correct: number; explain: string };
   type B =
-    | { id: string; type: 'text'; md: string }
-    | { id: string; type: 'callout'; tone: 'note' | 'important'; md: string }
+    | { id: string; type: 'text'; md: string; doc?: any }
+    | { id: string; type: 'callout'; tone: 'note' | 'important'; md: string; doc?: any }
     | { id: string; type: 'image'; key: string; alt: string; caption: string }
     | { id: string; type: 'video'; url: string; caption: string }
     | { id: string; type: 'quiz'; title: string; questions: Q[] }
-    | { id: string; type: 'sim'; title: string; scenario: string; md: string };
+    | { id: string; type: 'sim'; title: string; scenario: string; md: string; doc?: any };
 
   const S = JSON.parse(document.getElementById('ed-data')!.textContent!);
   let blocks: B[] = S.blocks;
@@ -226,31 +224,66 @@ const state = {
       .join('')}</div>`;
   }
 
-  // Rich text: what you see is what students get. Stored as Markdown, so lessons stay safe and portable.
-  const TOOLS: [string, string, string][] = [
-    ['bold', 'B', 'Bold (Ctrl+B)'],
-    ['italic', 'I', 'Italic (Ctrl+I)'],
-    ['h2', 'H2', 'Heading'],
-    ['h3', 'H3', 'Subheading'],
-    ['bullet', '• List', 'Bullet list'],
-    ['ordered', '1. List', 'Numbered list'],
-    ['quote', '❝', 'Quote'],
-    ['link', 'Link', 'Add or change a link'],
-    ['table', 'Table', 'Insert a table'],
-    ['undo', '↶', 'Undo (Ctrl+Z)'],
-    ['redo', '↷', 'Redo (Ctrl+Y)'],
-  ];
-  const TABLE_TOOLS: [string, string][] = [
-    ['row', '+ Row'],
-    ['col', '+ Column'],
-    ['delrow', '− Row'],
-    ['delcol', '− Column'],
-    ['deltable', 'Delete table'],
-  ];
-  const mdEditor = (_b: { id: string; md: string }, rows = 8, ph = 'Write here…') => `
-    <div class="mdtools" role="toolbar" aria-label="Formatting">${TOOLS.map(([k, l, t]) => `<button type="button" title="${t}" aria-label="${t}" data-cmd="${k}">${l}</button>`).join('')}
-      <span class="ttools" hidden>${TABLE_TOOLS.map(([k, l]) => `<button type="button" data-cmd="${k}">${l}</button>`).join('')}</span></div>
-    <div class="wys prose" data-rows="${rows}" data-ph="${esc(ph)}"></div>`;
+  // Rich text: what you see is what students get.
+  const I = (d: string) => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const ICON: Record<string, string> = {
+    undo: I('<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>'),
+    redo: I('<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>'),
+    bold: I('<path d="M7 5h6a3.5 3.5 0 0 1 0 7H7z"/><path d="M7 12h7a3.5 3.5 0 0 1 0 7H7z"/>'),
+    italic: I('<path d="M19 4h-9M14 20H5M15 4 9 20"/>'),
+    underline: I('<path d="M6 4v6a6 6 0 0 0 12 0V4"/><path d="M4 20h16"/>'),
+    color: I('<path d="m6 16 6-12 6 12M8.5 11h7"/>'),
+    highlight: I('<path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/>'),
+    left: I('<path d="M4 6h16M4 12h10M4 18h14"/>'),
+    center: I('<path d="M4 6h16M7 12h10M5 18h14"/>'),
+    right: I('<path d="M4 6h16M10 12h10M6 18h14"/>'),
+    justify: I('<path d="M4 6h16M4 12h16M4 18h16"/>'),
+    bullet: I('<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/>'),
+    ordered: I('<path d="M10 6h10M10 12h10M10 18h10M4 4h1.5v4M4 8h3M4 14.5c0-1 2.5-1 2.5.2 0 1-2.5 1.8-2.5 3.3h3"/>'),
+    quote: I('<path d="M7 7h4v5c0 2.5-1.5 4-4 5M15 7h4v5c0 2.5-1.5 4-4 5"/>'),
+    link: I('<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/>'),
+    table: I('<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 10h18M3 15h18M9 4v16M15 4v16"/>'),
+    image: I('<rect x="3" y="4" width="18" height="16" rx="1.5"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-9 9"/>'),
+    help: I('<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.9.7c0 1.7-2.5 2.2-2.5 3.5M12 17h.01"/>'),
+    full: I('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),
+    caret: '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>',
+  };
+  const btn = (cmd: string, title: string, extra = '') => `<button type="button" class="tb" data-cmd="${cmd}" title="${title}" aria-label="${title}">${ICON[cmd]}${extra}</button>`;
+  const sep = '<span class="tsep" aria-hidden="true"></span>';
+  const mdEditor = (_b: { id: string }, rows = 8, ph = 'Write here…') => `
+    <div class="rte">
+      <div class="rtb" role="toolbar" aria-label="Formatting">
+        ${btn('undo', 'Undo (Ctrl+Z)')}${btn('redo', 'Redo (Ctrl+Y)')}${sep}
+        <select class="tstyle" data-style aria-label="Text style">
+          <option value="p">Normal text</option><option value="2">Heading</option><option value="3">Subheading</option><option value="4">Small heading</option>
+        </select>${sep}
+        ${btn('bold', 'Bold (Ctrl+B)')}${btn('italic', 'Italic (Ctrl+I)')}${btn('underline', 'Underline (Ctrl+U)')}
+        <span class="tdrop"><button type="button" class="tb wide" data-pop="color" title="Text colour" aria-label="Text colour">${ICON.color}<i class="cbar" data-cbar></i>${ICON.caret}</button>
+          <span class="pop" data-popbox="color" hidden><span class="swatches">${TEXT_COLORS.map((c) => `<button type="button" class="sw" data-color="${c.value}" title="${c.name}" style="background:${c.value}"></button>`).join('')}</span><button type="button" class="poprow" data-color="">Default colour</button></span></span>
+        <span class="tdrop"><button type="button" class="tb wide" data-pop="hl" title="Highlight" aria-label="Highlight">${ICON.highlight}<i class="cbar" data-hbar></i>${ICON.caret}</button>
+          <span class="pop" data-popbox="hl" hidden><span class="swatches">${HIGHLIGHTS.map((c) => `<button type="button" class="sw" data-hl="${c.value}" title="${c.name}" style="background:${c.value}"></button>`).join('')}</span><button type="button" class="poprow" data-hl="">No highlight</button></span></span>${sep}
+        ${btn('left', 'Align left')}${btn('center', 'Centre')}${btn('right', 'Align right')}${btn('justify', 'Justify')}${sep}
+        ${btn('bullet', 'Bullet list')}${btn('ordered', 'Numbered list')}${btn('quote', 'Quote')}${sep}
+        ${btn('link', 'Link (select text first)')}
+        <span class="tdrop"><button type="button" class="tb wide" data-pop="table" title="Table" aria-label="Table">${ICON.table}${ICON.caret}</button>
+          <span class="pop list" data-popbox="table" hidden>
+            <button type="button" class="poprow" data-t="insert">Insert table</button>
+            <button type="button" class="poprow" data-t="row" data-intable>Add row below</button>
+            <button type="button" class="poprow" data-t="col" data-intable>Add column right</button>
+            <button type="button" class="poprow" data-t="delrow" data-intable>Delete row</button>
+            <button type="button" class="poprow" data-t="delcol" data-intable>Delete column</button>
+            <button type="button" class="poprow danger" data-t="del" data-intable>Delete table</button>
+          </span></span>
+        <label class="tb" title="Insert image" aria-label="Insert image">${ICON.image}<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-rteimg hidden></label>${sep}
+        <span class="tdrop"><button type="button" class="tb" data-pop="help" title="Shortcuts" aria-label="Shortcuts">${ICON.help}</button>
+          <span class="pop help" data-popbox="help" hidden><b>Shortcuts</b>
+            <span>Ctrl+B bold · Ctrl+I italic · Ctrl+U underline</span><span>Ctrl+Z undo · Ctrl+Y redo</span>
+            <span><code>## </code> at the start of a line: heading</span><span><code>- </code> or <code>1. </code>: list · <code>&gt; </code>: quote</span>
+            <span>Tab moves between table cells</span><span>Shift+Enter: new line without a new paragraph</span></span></span>
+        ${btn('full', 'Full screen (Esc to leave)')}
+      </div>
+      <div class="wys prose" data-rows="${rows}" data-ph="${esc(ph)}"></div>
+    </div>`;
 
   const editors = new Map<string, Editor>();
   function destroyEditors(root: ParentNode = document) {
@@ -262,73 +295,160 @@ const state = {
       }
     });
   }
-  function mountEditor(sec: HTMLElement, b: { id: string; md: string }) {
+  function closePops(except?: Element) {
+    document.querySelectorAll<HTMLElement>('[data-popbox]').forEach((p) => {
+      if (p !== except) p.hidden = true;
+    });
+  }
+  document.addEventListener('mousedown', (e) => {
+    if (!(e.target as HTMLElement).closest('.tdrop')) closePops();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      closePops();
+      document.querySelector('.blk.fullscreen')?.classList.remove('fullscreen');
+      document.body.classList.remove('rte-full');
+    }
+  });
+
+  function mountEditor(sec: HTMLElement, b: { id: string; md: string; doc?: any }) {
     const el = sec.querySelector<HTMLElement>('.wys');
     if (!el) return;
     const ed = new Editor({
       element: el,
-      extensions: [StarterKit.configure({ underline: false, link: { openOnClick: false, autolink: true } }), TableKit.configure({ table: { resizable: false } }), Markdown],
-      content: b.md,
-      contentType: 'markdown',
+      extensions: extensions({ editing: true }),
+      content: b.doc ?? b.md ?? '',
+      ...(b.doc ? {} : { contentType: 'markdown' as const }),
       editorProps: { attributes: { 'aria-label': 'Text', 'data-placeholder': el.dataset.ph ?? '', style: `min-height:${Number(el.dataset.rows) * 1.65}em` } },
     });
     editors.set(b.id, ed);
-    const tools = sec.querySelector<HTMLElement>('.mdtools')!;
+    const bar = sec.querySelector<HTMLElement>('.rtb')!;
+    const style = bar.querySelector<HTMLSelectElement>('[data-style]')!;
     const sync = () => {
+      const align = (['left', 'center', 'right', 'justify'] as const).find((a) => ed.isActive({ textAlign: a })) ?? 'left';
       const on: Record<string, boolean> = {
         bold: ed.isActive('bold'),
         italic: ed.isActive('italic'),
-        h2: ed.isActive('heading', { level: 2 }),
-        h3: ed.isActive('heading', { level: 3 }),
+        underline: ed.isActive('underline'),
         bullet: ed.isActive('bulletList'),
         ordered: ed.isActive('orderedList'),
         quote: ed.isActive('blockquote'),
         link: ed.isActive('link'),
+        left: align === 'left',
+        center: align === 'center',
+        right: align === 'right',
+        justify: align === 'justify',
       };
-      tools.querySelectorAll<HTMLButtonElement>('[data-cmd]').forEach((x) => x.classList.toggle('on', Boolean(on[x.dataset.cmd!])));
-      (tools.querySelector('.ttools') as HTMLElement).hidden = !ed.isActive('table');
+      bar.querySelectorAll<HTMLElement>('[data-cmd]').forEach((x) => x.classList.toggle('on', Boolean(on[x.dataset.cmd!])));
+      (bar.querySelector('[data-pop="table"]') as HTMLElement).classList.toggle('on', ed.isActive('table'));
+      style.value = [2, 3, 4].map(String).find((l) => ed.isActive('heading', { level: Number(l) })) ?? 'p';
+      (bar.querySelector('[data-cbar]') as HTMLElement).style.background = (ed.getAttributes('textStyle').color as string) || 'var(--ink)';
+      (bar.querySelector('[data-hbar]') as HTMLElement).style.background = (ed.getAttributes('highlight').color as string) || 'transparent';
+      bar.querySelectorAll<HTMLButtonElement>('[data-intable]').forEach((x) => (x.disabled = !ed.isActive('table')));
+      (bar.querySelector('[data-cmd="undo"]') as HTMLButtonElement).disabled = !ed.can().undo();
+      (bar.querySelector('[data-cmd="redo"]') as HTMLButtonElement).disabled = !ed.can().redo();
       el.classList.toggle('empty', ed.isEmpty);
     };
     ed.on('selectionUpdate', sync);
     ed.on('transaction', sync);
     ed.on('update', () => {
-      b.md = ed.isEmpty ? '' : ed.getMarkdown();
+      if (ed.isEmpty) delete b.doc;
+      else b.doc = ed.getJSON();
+      b.md = '';
       touch();
     });
     sync();
-    tools.querySelectorAll<HTMLButtonElement>('[data-cmd]').forEach((x) => {
-      x.onmousedown = (e) => e.preventDefault(); // keep the text selection
+
+    bar.querySelectorAll<HTMLElement>('button').forEach((x) => (x.onmousedown = (e) => e.preventDefault())); // keep the selection
+    style.onchange = () => {
+      const v = style.value;
+      if (v === 'p') ed.chain().focus().setParagraph().run();
+      else ed.chain().focus().setHeading({ level: Number(v) as 2 | 3 | 4 }).run();
+    };
+    bar.querySelectorAll<HTMLButtonElement>('[data-cmd]').forEach((x) => {
       x.onclick = () => {
         const c = ed.chain().focus();
         switch (x.dataset.cmd) {
+          case 'undo': c.undo().run(); break;
+          case 'redo': c.redo().run(); break;
           case 'bold': c.toggleBold().run(); break;
           case 'italic': c.toggleItalic().run(); break;
-          case 'h2': c.toggleHeading({ level: 2 }).run(); break;
-          case 'h3': c.toggleHeading({ level: 3 }).run(); break;
+          case 'underline': c.toggleUnderline().run(); break;
+          case 'left': case 'center': case 'right': case 'justify': c.setTextAlign(x.dataset.cmd).run(); break;
           case 'bullet': c.toggleBulletList().run(); break;
           case 'ordered': c.toggleOrderedList().run(); break;
           case 'quote': c.toggleBlockquote().run(); break;
-          case 'undo': c.undo().run(); break;
-          case 'redo': c.redo().run(); break;
-          case 'table': c.insertTable({ rows: 3, cols: 2, withHeaderRow: true }).run(); break;
-          case 'row': c.addRowAfter().run(); break;
-          case 'col': c.addColumnAfter().run(); break;
-          case 'delrow': c.deleteRow().run(); break;
-          case 'delcol': c.deleteColumn().run(); break;
-          case 'deltable': c.deleteTable().run(); break;
+          case 'full': {
+            const on = !sec.classList.contains('fullscreen');
+            sec.classList.toggle('fullscreen', on);
+            document.body.classList.toggle('rte-full', on);
+            ed.commands.focus();
+            break;
+          }
           case 'link': {
             const prev = (ed.getAttributes('link').href as string) ?? '';
             const url = window.prompt('Link address (leave empty to remove the link)', prev || 'https://');
             if (url === null) return;
-            if (!url.trim() || url.trim() === 'https://') c.extendMarkRange('link').unsetLink().run();
-            else if (!/^(https?:|mailto:|\/)/i.test(url.trim())) alert('Use a full address starting with https://');
-            else if (ed.state.selection.empty && !ed.isActive('link')) c.insertContent({ type: 'text', text: url.trim(), marks: [{ type: 'link', attrs: { href: url.trim() } }] }).run();
-            else c.extendMarkRange('link').setLink({ href: url.trim() }).run();
+            const u = url.trim();
+            if (!u || u === 'https://') c.extendMarkRange('link').unsetLink().run();
+            else if (!/^(https?:\/\/|mailto:|\/)/i.test(u)) alert('Use a full address starting with https://');
+            else if (ed.state.selection.empty && !ed.isActive('link')) c.insertContent({ type: 'text', text: u, marks: [{ type: 'link', attrs: { href: u } }] }).run();
+            else c.extendMarkRange('link').setLink({ href: u }).run();
             break;
           }
         }
       };
     });
+    bar.querySelectorAll<HTMLButtonElement>('[data-pop]').forEach((x) => {
+      x.onclick = () => {
+        const box = bar.querySelector<HTMLElement>(`[data-popbox="${x.dataset.pop}"]`)!;
+        closePops(box);
+        box.hidden = !box.hidden;
+      };
+    });
+    bar.querySelectorAll<HTMLButtonElement>('[data-color]').forEach((x) => {
+      x.onclick = () => {
+        const v = x.dataset.color!;
+        if (v) ed.chain().focus().setColor(v).run();
+        else ed.chain().focus().unsetColor().run();
+        closePops();
+      };
+    });
+    bar.querySelectorAll<HTMLButtonElement>('[data-hl]').forEach((x) => {
+      x.onclick = () => {
+        const v = x.dataset.hl!;
+        if (v) ed.chain().focus().setHighlight({ color: v }).run();
+        else ed.chain().focus().unsetHighlight().run();
+        closePops();
+      };
+    });
+    bar.querySelectorAll<HTMLButtonElement>('[data-t]').forEach((x) => {
+      x.onclick = () => {
+        const c = ed.chain().focus();
+        ({
+          insert: () => c.insertTable({ rows: 3, cols: 2, withHeaderRow: true }).run(),
+          row: () => c.addRowAfter().run(),
+          col: () => c.addColumnAfter().run(),
+          delrow: () => c.deleteRow().run(),
+          delcol: () => c.deleteColumn().run(),
+          del: () => c.deleteTable().run(),
+        })[x.dataset.t as 'insert']();
+        closePops();
+      };
+    });
+    const img = bar.querySelector<HTMLInputElement>('[data-rteimg]')!;
+    img.onchange = async () => {
+      const f = img.files?.[0];
+      if (!f) return;
+      setStatus('Uploading image…');
+      const fd = new FormData();
+      fd.append('file', f);
+      const r = await fetch('/api/admin/media', { method: 'POST', body: fd });
+      img.value = '';
+      if (!r.ok) return setStatus(await r.text(), 'err');
+      const { key } = await r.json();
+      ed.chain().focus().setImage({ src: `/media/${key}`, alt: f.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ') }).run();
+    };
   }
 
   function body(b: B): string {
@@ -791,6 +911,196 @@ const state = {
   }
   :global(.mdtools button:disabled) {
     opacity: 0.35;
+  }
+  :global(.rte) {
+    border: 1px solid var(--rule-strong);
+    border-radius: 4px;
+    background: #fff;
+  }
+  :global(.rte:focus-within) {
+    border-color: var(--magenta);
+    box-shadow: 0 0 0 1px var(--magenta);
+  }
+  :global(.rtb) {
+    position: sticky;
+    top: calc(4.25rem + 3.75rem);
+    z-index: 5;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px;
+    padding: 0.3rem 0.4rem;
+    background: #fff;
+    border-bottom: 1px solid var(--rule);
+    border-radius: 4px 4px 0 0;
+  }
+  :global(.tb) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    height: 2rem;
+    min-width: 1.9rem;
+    padding: 0 0.25rem;
+    border: 0;
+    border-radius: 3px;
+    background: transparent;
+    color: var(--ink-2);
+    cursor: pointer;
+  }
+  :global(.tb:hover:not(:disabled)) {
+    background: var(--paper);
+    color: var(--ink);
+  }
+  :global(.tb.on) {
+    background: var(--paper-2);
+    color: var(--ink);
+  }
+  :global(.tb:disabled) {
+    opacity: 0.35;
+    cursor: default;
+  }
+  :global(.tb.wide) {
+    position: relative;
+  }
+  :global(.cbar) {
+    position: absolute;
+    left: 0.5rem;
+    width: 1rem;
+    bottom: 0.3rem;
+    height: 3px;
+    border-radius: 1px;
+  }
+  :global(.tsep) {
+    width: 1px;
+    height: 1.4rem;
+    background: var(--rule);
+    margin: 0 0.2rem;
+  }
+  :global(.app .tstyle) {
+    font: 500 0.85rem var(--font-body);
+    color: var(--ink);
+    border: 0 !important;
+    box-shadow: none !important;
+    outline: none;
+    background: transparent;
+    height: 2rem;
+    padding: 0 0.2rem;
+    border-radius: 3px;
+    cursor: pointer;
+    width: auto !important;
+  }
+  :global(.app .tstyle:hover),
+  :global(.app .tstyle:focus-visible) {
+    background: var(--paper);
+  }
+  :global(.tdrop) {
+    position: relative;
+    display: inline-flex;
+  }
+  :global(.pop) {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    z-index: 30;
+    background: #fff;
+    border: 1px solid var(--rule-strong);
+    border-radius: 4px;
+    box-shadow: 0 12px 28px -12px rgb(12 33 52 / 0.4);
+    padding: 0.5rem;
+    display: grid;
+    gap: 0.4rem;
+    min-width: 11rem;
+  }
+  :global(.pop[hidden]) {
+    display: none;
+  }
+  :global(.swatches) {
+    display: flex;
+    gap: 0.35rem;
+  }
+  :global(.sw) {
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 3px;
+    border: 1px solid rgb(12 33 52 / 0.15);
+    cursor: pointer;
+  }
+  :global(.sw:hover) {
+    outline: 2px solid var(--ink);
+    outline-offset: 1px;
+  }
+  :global(.poprow) {
+    font: inherit;
+    font-size: 0.85rem;
+    text-align: left;
+    background: none;
+    border: 0;
+    padding: 0.35rem 0.4rem;
+    border-radius: 3px;
+    cursor: pointer;
+    color: var(--ink);
+  }
+  :global(.poprow:hover:not(:disabled)) {
+    background: var(--paper);
+  }
+  :global(.poprow:disabled) {
+    color: var(--ink-3);
+    opacity: 0.6;
+    cursor: default;
+  }
+  :global(.poprow.danger) {
+    color: #a32019;
+  }
+  :global(.pop.list) {
+    gap: 0;
+  }
+  :global(.pop.help) {
+    min-width: 19rem;
+    font-size: 0.82rem;
+    color: var(--ink-2);
+    gap: 0.3rem;
+  }
+  :global(.pop.help code) {
+    background: var(--paper-2);
+    padding: 0 0.25em;
+    border-radius: 2px;
+  }
+  :global(.rte .wys .ProseMirror) {
+    border: 0;
+    box-shadow: none !important;
+    padding: 1rem 1.2rem;
+  }
+  :global(.wys .ProseMirror img) {
+    max-width: 100%;
+    height: auto;
+    border-radius: 3px;
+  }
+  :global(.wys .ProseMirror img.ProseMirror-selectednode) {
+    outline: 2px solid var(--magenta);
+  }
+  :global(.wys .ProseMirror mark) {
+    border-radius: 2px;
+    padding: 0 0.1em;
+  }
+  :global(.blk.fullscreen) {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    border-radius: 0;
+    overflow: auto;
+    background: var(--paper);
+  }
+  :global(.blk.fullscreen .bb) {
+    max-width: 60rem;
+    margin: 0 auto;
+    padding: 1.5rem;
+  }
+  :global(.blk.fullscreen .rtb) {
+    top: 0;
+  }
+  :global(body.rte-full) {
+    overflow: hidden;
   }
   :global(.mdtools button.on) {
     background: var(--ink);
