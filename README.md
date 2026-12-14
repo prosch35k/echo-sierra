@@ -67,7 +67,7 @@ Open http://localhost:4321 and go to **Courses**. `dev:test` adds a **Test login
 
 - [Astro](https://astro.build) with the Cloudflare adapter. Public pages are built ahead of time; pages with `export const prerender = false` (login, courses, editor, admin, API) run on Cloudflare Workers.
 - **Database**: Cloudflare D1 (SQLite), binding `DB`. Schema and upgrades are in `src/server/db.ts`.
-- **Images** uploaded in lessons: Workers KV, binding `MEDIA` (free plan, up to 10 MB per image), served to logged-in users at `/media/…`.
+- **Images** uploaded in lessons: Workers KV, binding `LESSON_MEDIA` (free plan, up to 10 MB per image), served to logged-in users at `/media/…`.
 - **Login**: VATSIM Connect (OAuth 2), `src/server/vatsim.ts`. Sessions are random ids in an HttpOnly cookie, `src/server/auth.ts`.
 - **Lesson blocks** and the Markdown used in text blocks: `src/server/blocks.ts`. Raw HTML in lessons is shown as text, not run.
 - Settings and bindings: `cloudflare.config.ts`. Deploys: `.github/workflows/deploy.yml`, using Cloudflare's `cf` CLI.

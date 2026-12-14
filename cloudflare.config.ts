@@ -9,7 +9,9 @@ export default defineConfig(() => ({
     env: {
       DB: bindings.d1({ name: 'echo-sierra' }),
       // Lesson images. Workers KV: included in the free plan, no card needed (R2 would need one).
-      MEDIA: bindings.kv(),
+      LESSON_MEDIA: bindings.kv(),
+      // Used by Astro itself. Created on the first deploy; the id ties it to that namespace.
+      SESSION: bindings.kv({ id: 'dc78ab1961bc4a00a3fd191ae548b265' }),
       // VATSIM Connect (the login). Set as GitHub variables/secrets, see .github/workflows/deploy.yml.
       // VATSIM_AUTH_URL is https://auth-dev.vatsim.net for testing, https://auth.vatsim.net for real.
       VATSIM_AUTH_URL: bindings.text(process.env.VATSIM_AUTH_URL || 'https://auth-dev.vatsim.net'),

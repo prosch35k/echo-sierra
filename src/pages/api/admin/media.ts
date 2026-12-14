@@ -19,7 +19,7 @@ export const POST: APIRoute = ({ request, locals }) =>
     if (f.size > MAX) return bad('Images can be at most 10 MB.');
     const d = new Date();
     const key = `img/${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}/${randomId(9)}.${ext}`;
-    await env.MEDIA.put(key, await f.arrayBuffer(), { metadata: { type: f.type } });
+    await env.LESSON_MEDIA.put(key, await f.arrayBuffer(), { metadata: { type: f.type } });
     await db().prepare('INSERT INTO media (key, name, type, size, cid, created_at) VALUES (?, ?, ?, ?, ?, ?)').bind(key, f.name.slice(0, 200), f.type, f.size, u.cid, now()).run();
     return json({ key });
   });
