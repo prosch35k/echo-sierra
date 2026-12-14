@@ -5,6 +5,7 @@
 import { Marked, type Tokens } from 'marked';
 import { renderToHTMLString } from '@tiptap/static-renderer/pm/html-string';
 import { cleanDoc, extensions, type Doc } from '../lib/richtext';
+import { ICONS } from '../lib/icons';
 
 export type Block =
   | { id: string; type: 'text'; md: string; doc?: Doc }
@@ -152,7 +153,7 @@ export function renderBlocks(blocks: Block[], opts: { simBase: string; mediaBase
         case 'text':
           return `<div class="b-text prose">${rich(b)}</div>`;
         case 'callout':
-          return `<aside class="b-callout ${b.tone}"><p class="b-k">${b.tone === 'important' ? 'Important' : 'Note'}</p><div class="prose">${rich(b)}</div></aside>`;
+          return `<aside class="b-callout ${b.tone}" aria-label="${b.tone === 'important' ? 'Important' : 'Note'}">${b.tone === 'important' ? ICONS.alert(20) : ICONS.info(20)}<div class="prose">${rich(b)}</div></aside>`;
         case 'image':
           return b.key
             ? `<figure class="b-image"><img src="${esc(opts.mediaBase + b.key)}" alt="${esc(b.alt)}" loading="lazy">${b.caption ? `<figcaption>${esc(b.caption)}</figcaption>` : ''}</figure>`
@@ -168,13 +169,13 @@ export function renderBlocks(blocks: Block[], opts: { simBase: string; mediaBase
         }
         case 'sim': {
           const sc = SCENARIOS.find((s) => s.id === b.scenario);
-          return `<section class="b-sim"><p class="b-k">Simulator exercise</p><h3>${esc(b.title || sc?.name || 'Exercise')}</h3>${b.md || b.doc ? `<div class="prose">${rich(b)}</div>` : ''}
-            <p class="b-sim-row"><a class="btn btn-primary btn-small" href="${esc(opts.simBase)}?s=${encodeURIComponent(b.scenario)}" target="_blank" rel="noopener">Open the simulator</a><span class="muted">Scenario: ${esc(sc?.name ?? b.scenario)}. Practice only: this does not count as a training session.</span></p></section>`;
+          return `<section class="b-sim"><h3 class="b-h">${ICONS.radar(22)}<span>${esc(b.title || sc?.name || 'Simulator exercise')}</span></h3>${b.md || b.doc ? `<div class="prose">${rich(b)}</div>` : ''}
+            <p class="b-sim-row"><a class="btn btn-primary btn-small" href="${esc(opts.simBase)}?s=${encodeURIComponent(b.scenario)}" target="_blank" rel="noopener">Open the simulator</a><span class="muted">${esc(sc?.name ?? b.scenario)}. Practice only: it doesn't count as a training session.</span></p></section>`;
         }
         case 'quiz':
           return `<section class="b-quiz" data-quiz="${esc(b.id)}"></section>`;
         case 'booking':
-          return `<section class="b-book"><p class="b-k">Book a session</p><h3>${esc(b.title || 'Sessions')}</h3>${b.md || b.doc ? `<div class="prose">${rich(b)}</div>` : ''}<div class="book" data-book="${esc(b.id)}"><p class="small muted">Loading sessions…</p></div></section>`;
+          return `<section class="b-book"><h3 class="b-h">${ICONS.calendar(22)}<span>${esc(b.title || 'Book a session')}</span></h3>${b.md || b.doc ? `<div class="prose">${rich(b)}</div>` : ''}<div class="book" data-book="${esc(b.id)}"><p class="small muted">Loading sessions…</p></div></section>`;
       }
     })
     .join('\n');

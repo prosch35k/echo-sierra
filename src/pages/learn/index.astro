@@ -43,7 +43,6 @@ const student = u.role === 'student';
               return (
                 <li>
                   <a class="course" href={`/learn/${c.slug}/`}>
-                    <p class="tagline data">{c.training || 'For everyone'}</p>
                     <h2>{c.title}</h2>
                     {c.summary && <p class="muted small">{c.summary}</p>}
                     <div class="prog" aria-label={`${c.done} of ${c.lessons} lessons done`}>
@@ -53,6 +52,7 @@ const student = u.role === 'student';
                       <span class="data small muted">
                         {c.lessons === 0 ? 'No published lessons yet' : `${c.done} / ${c.lessons} lessons`}
                       </span>
+                      <span class="tag-t data">{c.training || 'All'}</span>
                     </div>
                   </a>
                 </li>
@@ -75,9 +75,9 @@ const student = u.role === 'student';
     gap: 1rem;
   }
   .course {
-    display: grid;
+    display: flex;
+    flex-direction: column;
     gap: 0.5rem;
-    align-content: start;
     height: 100%;
     background: #fff;
     border: 1px solid var(--rule);
@@ -90,12 +90,13 @@ const student = u.role === 'student';
     border-color: var(--magenta);
     transform: translateY(-2px);
   }
-  .tagline {
-    color: var(--magenta);
-    font-size: var(--step--1);
+  .tag-t {
+    font-size: 0.72rem;
     font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    color: var(--magenta);
+    border: 1px solid color-mix(in srgb, var(--magenta) 35%, transparent);
+    border-radius: 999px;
+    padding: 0.05rem 0.5rem;
   }
   h2 {
     font-size: var(--step-1);
@@ -106,7 +107,8 @@ const student = u.role === 'student';
     display: flex;
     align-items: center;
     gap: 0.8rem;
-    margin-top: 0.5rem;
+    margin-top: auto;
+    padding-top: 0.9rem;
   }
   .bar {
     flex: 1;

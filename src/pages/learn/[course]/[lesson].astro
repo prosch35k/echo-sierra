@@ -5,6 +5,7 @@ import { courseBySlug, lessonBySlug, outline } from '../../../server/courses';
 import { canRead } from '../../../server/auth';
 import { parseBlocks, quizForStudent, renderBlocks } from '../../../server/blocks';
 import { db } from '../../../server/db';
+import { ICONS } from '../../../lib/icons';
 export const prerender = false;
 
 const u = Astro.locals.user;
@@ -68,12 +69,12 @@ const last = Object.fromEntries(attempts.map((a) => [a.block_id, { answers: JSON
       <div class="lesson-body" set:html={html} />
 
       <footer class="lesson-foot">
-        <button type="button" class={`btn btn-small ${done ? 'btn-quiet' : 'btn-primary'}`} id="done" data-done={done ? '1' : '0'} data-lesson={lesson.id}>
-          {done ? '✓ Done (undo)' : 'Mark lesson as done'}
+        <button type="button" class={`btn btn-small ${done ? 'btn-quiet' : 'btn-primary'}`} id="done" data-done={done ? '1' : '0'} data-lesson={lesson.id} title="Click again to undo">
+          <Fragment set:html={done ? `${ICONS.check(16)} Done` : 'Mark lesson as done'} />
         </button>
         <nav class="pn" aria-label="Lessons">
-          {prev && <a href={`/learn/${course.slug}/${prev.slug}/`}>← {prev.title}</a>}
-          {next && <a href={`/learn/${course.slug}/${next.slug}/`}>{next.title} →</a>}
+          {prev && <a class="prev" href={`/learn/${course.slug}/${prev.slug}/`}><Fragment set:html={ICONS.arrowLeft(16)} /><span><small>Previous</small>{prev.title}</span></a>}
+          {next && <a class="next" href={`/learn/${course.slug}/${next.slug}/`}><span><small>Next</small>{next.title}</span><Fragment set:html={ICONS.arrowRight(16)} /></a>}
           {!next && <a href={`/learn/${course.slug}/`}>Back to the course</a>}
         </nav>
       </footer>
@@ -83,6 +84,7 @@ const last = Object.fromEntries(attempts.map((a) => [a.block_id, { answers: JSON
 </Base>
 
 <script>
+  import { ICONS } from '../../../lib/icons';
   type Q = { q: string; options: string[] };
   type Quiz = { id: string; title: string; questions: Q[] };
   type Result = { score: number; total: number; results: { correct: number; chosen: number | null; explain: string }[] };
@@ -105,7 +107,7 @@ const last = Object.fromEntries(attempts.map((a) => [a.block_id, { answers: JSON
     if (!root) continue;
     const render = (picked: (number | null)[] = [], res?: Result) => {
       root.innerHTML =
-        `<p class="b-k">Quiz</p><h3>${esc(quiz.title || 'Check your understanding')}</h3><p class="small muted">${quiz.questions.length} question${quiz.questions.length === 1 ? '' : 's'}. Practice only: retake it as often as you like.</p>` +
+        `<h3 class="b-h">${ICONS.quiz(22)}<span>${esc(quiz.title || 'Check your understanding')}</span></h3><p class="small muted">${quiz.questions.length} question${quiz.questions.length === 1 ? '' : 's'}. Practice only: retake it as often as you like.</p>` +
         quiz.questions
           .map((q, qi) => {
             const r = res?.results[qi];
@@ -189,13 +191,13 @@ const last = Object.fromEntries(attempts.map((a) => [a.block_id, { answers: JSON
             const left = s.seats - s.taken;
             const full = left <= 0;
             const student = s.mine
-              ? `<span class="bk-mine">✓ You're signed up</span>${s.locked ? `<span class="small muted bk-lock">Within 24 hours: contact your mentor to cancel</span>` : `<button type="button" class="linkish small" data-act="cancel" data-s="${s.id}">Cancel</button>`}`
+              ? `<span class="bk-mine">${ICONS.check(16)} You're signed up</span>${s.locked ? `<span class="small muted bk-lock">Within 24 hours: contact your mentor to cancel</span>` : `<button type="button" class="linkish small" data-act="cancel" data-s="${s.id}">Cancel</button>`}`
               : full
                 ? `<span class="bk-full">Full</span>`
                 : `<button type="button" class="btn btn-primary btn-small" data-act="signup" data-s="${s.id}">Sign up</button>`;
             const people = s.people
               ? `<div class="bk-people">${s.people.length
-                  ? `<span class="small muted">Signed up:</span> ${s.people.map((p) => `<span class="bk-p">${esc(p.name)}${p.training ? ` <span class="muted">${esc(p.training)}</span>` : ''}${s.canEdit ? ` <button type="button" class="x" title="Remove ${esc(p.name)}" aria-label="Remove ${esc(p.name)}" data-act="remove" data-s="${s.id}" data-cid="${p.cid}">×</button>` : ''}</span>`).join('')}`
+                  ? `<span class="small muted">Signed up:</span> ${s.people.map((p) => `<span class="bk-p">${esc(p.name)}${p.training ? ` <span class="muted">${esc(p.training)}</span>` : ''}${s.canEdit ? ` <button type="button" class="x" title="Remove ${esc(p.name)}" aria-label="Remove ${esc(p.name)}" data-act="remove" data-s="${s.id}" data-cid="${p.cid}">${ICONS.close(14)}</button>` : ''}</span>`).join('')}`
                   : '<span class="small muted">No one signed up yet.</span>'}</div>`
               : '';
             return `<li class="bk-s${s.mine ? ' mine' : ''}">
@@ -247,7 +249,7 @@ const last = Object.fromEntries(attempts.map((a) => [a.block_id, { answers: JSON
     try {
       await post('/api/learn/complete', { lesson: Number(btn.dataset.lesson), done });
       btn.dataset.done = done ? '1' : '0';
-      btn.textContent = done ? '✓ Done (undo)' : 'Mark lesson as done';
+      btn.innerHTML = done ? `${ICONS.check(16)} Done` : 'Mark lesson as done';
       btn.classList.toggle('btn-primary', !done);
       btn.classList.toggle('btn-quiet', done);
     } finally {
@@ -258,7 +260,10 @@ const last = Object.fromEntries(attempts.map((a) => [a.block_id, { answers: JSON
 
 <style>
   .pos {
-    margin-top: 0.6rem;
+    margin-top: 0.8rem;
+  }
+  #done {
+    gap: 0.4rem;
   }
   .draftbar {
     background: #fff4dc;
@@ -280,14 +285,39 @@ const last = Object.fromEntries(attempts.map((a) => [a.block_id, { answers: JSON
   .pn {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem 1.5rem;
+    gap: 0.8rem 2rem;
     font-family: var(--font-display);
     font-weight: 600;
   }
   .pn a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
     text-decoration: none;
+    max-width: 22rem;
+  }
+  .pn a span {
+    display: grid;
+    line-height: 1.3;
+  }
+  .pn .next span {
+    text-align: right;
+  }
+  .pn small {
+    font: 500 0.75rem var(--font-body);
+    color: var(--ink-3);
   }
   .pn a:hover {
     color: var(--magenta);
+  }
+  .pn a :global(.ic) {
+    flex: none;
+    transition: transform 0.2s var(--ease-out);
+  }
+  .pn .next:hover :global(.ic) {
+    transform: translateX(3px);
+  }
+  .pn .prev:hover :global(.ic) {
+    transform: translateX(-3px);
   }
 </style>

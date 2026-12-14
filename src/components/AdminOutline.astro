@@ -2,6 +2,7 @@
 /** The course outline in Edit courses: sections, subsections and lessons, each movable. Renders itself for deeper levels. */
 import type { OutlineItem, SectionRow } from '../server/courses';
 import { fmtDate } from '../server/courses';
+import { ICONS } from '../lib/icons';
 interface Props {
   items: OutlineItem[];
   courseId: number;
@@ -28,7 +29,7 @@ const hidden = (action: string, extra: Record<string, string | number> = {}) =>
             <form method="post">
               <Fragment set:html={hidden('move', { kind: it.kind, item: it.id, dir: d })} />
               <button class="icon" type="submit" disabled={d === 'up' ? first : last} aria-label={`Move ${it.title} ${d}`}>
-                {d === 'up' ? '↑' : '↓'}
+                <Fragment set:html={d === 'up' ? ICONS.up(16) : ICONS.down(16)} />
               </button>
             </form>
           ))}
@@ -184,6 +185,8 @@ const hidden = (action: string, extra: Record<string, string | number> = {}) =>
     display: inline;
   }
   .icon {
+    display: inline-grid;
+    place-items: center;
     width: 2rem;
     height: 2rem;
     border: 1px solid var(--rule-strong);
@@ -195,6 +198,38 @@ const hidden = (action: string, extra: Record<string, string | number> = {}) =>
   .icon:disabled {
     opacity: 0.3;
     cursor: default;
+  }
+  .icon:hover:not(:disabled) {
+    border-color: var(--ink);
+  }
+  @media (max-width: 760px) {
+    .al {
+      grid-template-columns: 1fr auto;
+    }
+    .al .moveto {
+      grid-column: 1;
+      grid-row: 2;
+    }
+    .al .mv {
+      grid-row: 1 / span 2;
+      grid-column: 2;
+      flex-direction: column;
+    }
+    .moveto select {
+      max-width: 100%;
+    }
+    .d1,
+    .d2 {
+      margin-left: 0.4rem;
+      padding-left: 0.6rem;
+    }
+    .inline {
+      flex-wrap: wrap;
+    }
+    .inline input {
+      min-width: 0;
+      flex: 1;
+    }
   }
   .st.draft {
     color: #8a5a00;

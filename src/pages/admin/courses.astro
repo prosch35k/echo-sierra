@@ -556,6 +556,19 @@ const sectionOptions = (ol?.sections ?? [])
   .del {
     margin-top: 0.5rem;
   }
+  @media (max-width: 760px) {
+    .cform {
+      grid-template-columns: 1fr;
+    }
+    .newbar,
+    .newlesson {
+      width: 100%;
+    }
+    .newlesson input {
+      flex: 1;
+      width: auto;
+    }
+  }
   @media (max-width: 860px) {
     .grid {
       grid-template-columns: 1fr;
