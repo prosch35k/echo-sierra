@@ -6,6 +6,9 @@
  * entry at the end of MIGRATIONS; never edit one that has already run.
  */
 import { env } from 'cloudflare:workers';
+import { SEED } from './trainings';
+
+const q = (t: string) => `'${t.replace(/'/g, "''")}'`;
 
 export const db = () => env.DB;
 
@@ -143,6 +146,16 @@ const MIGRATIONS: string[] = [
     read_at INTEGER
   );
   CREATE INDEX notifications_user ON notifications(cid, created_at)
+  `,
+  // 6: trainings, editable by staff (they were a fixed list before), plus any already in use
+  `
+  CREATE TABLE trainings (
+    code TEXT PRIMARY KEY,
+    position INTEGER NOT NULL DEFAULT 0
+  );
+  INSERT INTO trainings (code, position) VALUES ${SEED.map((c, i) => `(${q(c)}, ${i + 1})`).join(', ')};
+  INSERT OR IGNORE INTO trainings (code, position) SELECT DISTINCT training, 900 FROM courses WHERE training <> '';
+  INSERT OR IGNORE INTO trainings (code, position) SELECT DISTINCT training, 900 FROM users WHERE training IS NOT NULL AND training <> ''
   `,
 ];
 

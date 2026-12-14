@@ -1,7 +1,7 @@
 /** Reading courses, lessons and progress from the database. */
 import { db } from './db';
 import { canRead, canSeeAll, type User } from './auth';
-import { TRAININGS } from './trainings';
+import { trainings } from './trainings';
 
 export interface Course {
   id: number;
@@ -25,10 +25,12 @@ export interface LessonRow {
   published_at: number | null;
 }
 
-/** Order courses along the training path, then by their own position. */
-const trainingOrder = (t: string) => (t === '' ? -1 : TRAININGS.indexOf(t) === -1 ? 999 : TRAININGS.indexOf(t));
-export const sortCourses = (cs: Course[]) =>
-  cs.sort((a, b) => trainingOrder(a.training) - trainingOrder(b.training) || a.position - b.position || a.title.localeCompare(b.title));
+/** Order courses by the trainings' order (courses for everyone first), then by their own position. */
+export async function sortCourses<T extends Course>(cs: T[]) {
+  const list = await trainings();
+  const at = (t: string) => (t === '' ? -1 : list.indexOf(t) === -1 ? 999 : list.indexOf(t));
+  return cs.sort((a, b) => at(a.training) - at(b.training) || a.position - b.position || a.title.localeCompare(b.title));
+}
 
 export async function allCourses() {
   const { results } = await db().prepare('SELECT * FROM courses').all<Course>();

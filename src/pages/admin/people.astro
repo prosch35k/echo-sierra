@@ -3,7 +3,7 @@ import Base from '../../layouts/Base.astro';
 import '../../styles/app.css';
 import { db } from '../../server/db';
 import { adminCids, ROLE_LABEL, type Role, type User } from '../../server/auth';
-import { TRAININGS } from '../../server/trainings';
+import { trainings } from '../../server/trainings';
 import { fmtDate } from '../../server/courses';
 export const prerender = false;
 
@@ -13,6 +13,7 @@ if (u.role !== 'staff') return new Response('Only training staff can see this pa
 
 let msg = '';
 let err = '';
+const TRAININGS = await trainings();
 if (Astro.request.method === 'POST') {
   const f = await Astro.request.formData();
   const cid = Number(f.get('cid'));

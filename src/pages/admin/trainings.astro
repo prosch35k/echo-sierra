@@ -1,0 +1,328 @@
+---
+/** Trainings (S1, S2, endorsements…) that courses are made for and students belong to. Training staff only. */
+import Base from '../../layouts/Base.astro';
+import '../../styles/app.css';
+import { db } from '../../server/db';
+import { ICONS } from '../../lib/icons';
+export const prerender = false;
+
+const u = Astro.locals.user;
+if (!u) return Astro.redirect('/login/?next=' + encodeURIComponent(Astro.url.pathname));
+if (u.role !== 'staff') return new Response('Only training staff can see this page.', { status: 403 });
+
+const d = db();
+const json = (b: object, status = 200) => new Response(JSON.stringify(b), { status, headers: { 'content-type': 'application/json' } });
+const clean = (v: unknown) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 40);
+/** The existing training with this name, ignoring upper/lower case, if any. */
+const taken = async (code: string, except = '') =>
+  (await d.prepare('SELECT code FROM trainings WHERE lower(code) = lower(?) AND code <> ?').bind(code, except).first<{ code: string }>())?.code;
+
+if (Astro.request.method === 'POST') {
+  const f = await Astro.request.formData();
+  const action = String(f.get('action'));
+  if (action === 'add') {
+    // Named "New training", "New training 2"… so it can be renamed on the page straight away.
+    let code = 'New training';
+    for (let i = 2; await taken(code); i++) code = `New training ${i}`;
+    const pos = (await d.prepare('SELECT coalesce(max(position), 0) + 1 p FROM trainings').first<{ p: number }>())!.p;
+    await d.prepare('INSERT INTO trainings (code, position) VALUES (?, ?)').bind(code, pos).run();
+    return Astro.redirect(`/admin/trainings/?new=${encodeURIComponent(code)}`);
+  }
+  if (action === 'rename') {
+    const from = String(f.get('from') ?? '');
+    const to = clean(f.get('to'));
+    if (!to) return json({ error: 'A training needs a name.' }, 400);
+    if (!(await d.prepare('SELECT 1 FROM trainings WHERE code = ?').bind(from).first())) return json({ error: 'That training no longer exists. Reload the page.' }, 409);
+    const clash = await taken(to, from);
+    if (clash) return json({ error: `There is already a training called ${clash}.` }, 400);
+    // Courses and students follow the new name.
+    await d.batch([
+      d.prepare('UPDATE trainings SET code = ? WHERE code = ?').bind(to, from),
+      d.prepare('UPDATE courses SET training = ? WHERE training = ?').bind(to, from),
+      d.prepare('UPDATE users SET training = ? WHERE training = ?').bind(to, from),
+    ]);
+    return json({ ok: true, code: to });
+  }
+  if (action === 'reorder') {
+    let order: string[] = [];
+    try {
+      order = (JSON.parse(String(f.get('order') ?? '[]')) as unknown[]).map(String);
+    } catch {}
+    const { results } = await d.prepare('SELECT code FROM trainings').all<{ code: string }>();
+    const have = new Set(results.map((r) => r.code));
+    if (order.length !== have.size || !order.every((c) => have.has(c)) || new Set(order).size !== order.length)
+      return json({ error: 'The list changed in the meantime. Reload the page and try again.' }, 409);
+    await d.batch(order.map((c, i) => d.prepare('UPDATE trainings SET position = ? WHERE code = ?').bind(i + 1, c)));
+    return json({ ok: true });
+  }
+  if (action === 'delete') {
+    const code = String(f.get('code') ?? '');
+    const c = await d
+      .prepare('SELECT (SELECT count(*) FROM courses WHERE training = ?1) courses, (SELECT count(*) FROM users WHERE training = ?1) people')
+      .bind(code)
+      .first<{ courses: number; people: number }>();
+    if (c && (c.courses || c.people)) return Astro.redirect('/admin/trainings/?inuse=' + encodeURIComponent(code));
+    await d.prepare('DELETE FROM trainings WHERE code = ?').bind(code).run();
+    return Astro.redirect('/admin/trainings/?removed=' + encodeURIComponent(code));
+  }
+}
+
+const { results: rows } = await d
+  .prepare(
+    `SELECT t.code,
+      (SELECT count(*) FROM courses c WHERE c.training = t.code) courses,
+      (SELECT count(*) FROM users p WHERE p.training = t.code) people
+     FROM trainings t ORDER BY t.position, t.code`,
+  )
+  .all<{ code: string; courses: number; people: number }>();
+const q = Astro.url.searchParams;
+const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
+---
+
+<Base title="Trainings · Echo Sierra" user={u}>
+  <div class="app">
+    <header class="page-head wrap tight">
+      <h1>Trainings</h1>
+      <p class="lede muted">The choices under “For” on a course and “Training” on the People page. Students only see courses for their own training.</p>
+    </header>
+    <section class="section wrap">
+      <div class="tw">
+        {q.get('inuse') && <p class="notice error" role="alert">{q.get('inuse')} is still used by courses or people. Move them to another training first.</p>}
+        {q.get('removed') && <p class="notice ok" role="status">Removed {q.get('removed')}.</p>}
+        <div class="thead">
+          <p class="small muted">Click a name to rename it. Drag the handle to change the order, which is also the order courses are listed in.</p>
+          <form method="post">
+            <input type="hidden" name="action" value="add" />
+            <button class="btn btn-primary btn-small" type="submit">+ Add training</button>
+          </form>
+        </div>
+        {
+          rows.length === 0 ? (
+            <div class="empty"><p>No trainings yet. Courses can still be made for everyone.</p></div>
+          ) : (
+            <ol class="tlist" id="tlist">
+              {rows.map((r) => (
+                <li data-code={r.code}>
+                  <input class="tname" type="text" value={r.code} maxlength="40" aria-label={`Name of ${r.code}`} data-was={r.code} />
+                  <span class="small muted use">
+                    {r.courses || r.people ? [r.courses && plural(r.courses, 'course'), r.people && plural(r.people, 'person').replace('persons', 'people')].filter(Boolean).join(' · ') : 'Not used'}
+                  </span>
+                  <form method="post" onsubmit={`return confirm('Remove ${r.code.replace(/'/g, '')}?')`}>
+                    <input type="hidden" name="action" value="delete" />
+                    <input type="hidden" name="code" value={r.code} />
+                    <button
+                      class="tool danger"
+                      type="submit"
+                      disabled={!!(r.courses || r.people)}
+                      aria-label={`Remove ${r.code}`}
+                      title={r.courses || r.people ? 'In use: move its courses and people to another training first' : 'Remove'}
+                    >
+                      <Fragment set:html={ICONS.trash(18)} />
+                    </button>
+                  </form>
+                  <button class="grip" type="button" aria-label={`Drag to move ${r.code}`} title="Drag to move"><Fragment set:html={ICONS.grip(18)} /></button>
+                </li>
+              ))}
+            </ol>
+          )
+        }
+        <p class="small muted" id="tmsg" role="status" aria-live="polite"></p>
+      </div>
+    </section>
+  </div>
+</Base>
+
+<script>
+  import Sortable from 'sortablejs';
+  const list = document.getElementById('tlist');
+  const msg = document.getElementById('tmsg')!;
+  const say = (t: string, bad = false) => {
+    msg.textContent = t;
+    msg.style.color = bad ? '#a32019' : '';
+  };
+  const post = async (fields: Record<string, string>) => {
+    const fd = new FormData();
+    for (const [k, v] of Object.entries(fields)) fd.set(k, v);
+    const r = await fetch('/admin/trainings/', { method: 'POST', body: fd });
+    const b = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(b.error || 'Could not save.');
+    return b;
+  };
+  if (list) {
+    // Rename: Enter or leaving the box saves, Escape puts the old name back.
+    list.querySelectorAll<HTMLInputElement>('input.tname').forEach((box) => {
+      const save = async () => {
+        const was = box.dataset.was!;
+        const to = box.value.replace(/\s+/g, ' ').trim();
+        if (to === was) return (box.value = was);
+        try {
+          const b = await post({ action: 'rename', from: was, to });
+          box.value = box.dataset.was = b.code;
+          box.closest('li')!.dataset.code = b.code;
+          say(`Renamed ${was} to ${b.code}. Its courses and people moved with it.`);
+        } catch (e) {
+          box.value = was;
+          say((e as Error).message, true);
+        }
+      };
+      box.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          box.blur();
+        }
+        if (e.key === 'Escape') {
+          box.value = box.dataset.was!;
+          box.blur();
+        }
+      });
+      box.addEventListener('change', save);
+    });
+    Sortable.create(list, {
+      handle: '.grip',
+      forceFallback: true,
+      fallbackTolerance: 3,
+      animation: 150,
+      onEnd: async (e) => {
+        if (e.oldIndex === e.newIndex) return;
+        try {
+          await post({ action: 'reorder', order: JSON.stringify([...list.children].map((li) => (li as HTMLElement).dataset.code)) });
+          say('Order saved.');
+        } catch (err) {
+          say((err as Error).message + ' Reloading…', true);
+          setTimeout(() => location.reload(), 1500);
+        }
+      },
+    });
+    // A training just added: select its name so it can be typed over.
+    const fresh = new URLSearchParams(location.search).get('new');
+    if (fresh) {
+      const box = list.querySelector<HTMLInputElement>(`li[data-code="${CSS.escape(fresh)}"] input.tname`);
+      box?.focus();
+      box?.select();
+      history.replaceState(null, '', location.pathname);
+    }
+  }
+</script>
+
+<style>
+  .tight {
+    padding-block: clamp(1.25rem, 0.75rem + 1.5vw, 2rem) 1rem;
+  }
+  .tw {
+    max-width: 44rem;
+    display: grid;
+    gap: 0.8rem;
+  }
+  .thead {
+    display: flex;
+    gap: 1rem;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .thead p {
+    margin: 0;
+    max-width: 30rem;
+  }
+  .tlist {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    background: #fff;
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+  }
+  .tlist li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    gap: 0.6rem;
+    align-items: center;
+    padding: 0.35rem 0.5rem 0.35rem 0.6rem;
+    border-bottom: 1px solid var(--rule);
+    background: #fff;
+  }
+  .tlist li:last-child {
+    border-bottom: 0;
+  }
+  .app .tname {
+    font-family: var(--font-display);
+    font-weight: 650;
+    font-size: var(--step-0);
+    border: 1px solid transparent;
+    background: transparent;
+    padding: 0.35rem 0.5rem;
+    border-radius: 3px;
+    min-width: 0;
+    cursor: text;
+  }
+  .app .tname:hover {
+    background: rgba(0, 0, 0, 0.04);
+  }
+  .app .tname:focus {
+    background: #fff;
+    border-color: var(--rule-strong);
+  }
+  .use {
+    white-space: nowrap;
+  }
+  .tool,
+  .grip {
+    display: inline-grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    border-radius: 3px;
+    cursor: pointer;
+  }
+  .tool.danger {
+    color: #a32019;
+  }
+  .tool:disabled {
+    color: var(--rule-strong);
+    cursor: not-allowed;
+  }
+  .tool:not(:disabled):hover,
+  .grip:hover {
+    background: rgba(0, 0, 0, 0.06);
+  }
+  .grip {
+    color: #8b93a1;
+    cursor: grab;
+    touch-action: none;
+  }
+  :global(.tlist .sortable-chosen) {
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+  }
+  :global(.tlist .sortable-ghost) {
+    opacity: 0.35;
+  }
+  @media (max-width: 560px) {
+    .thead {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+    .tlist li {
+      grid-template-columns: minmax(0, 1fr) auto auto;
+    }
+    .tname {
+      grid-column: 1;
+      grid-row: 1;
+    }
+    .use {
+      grid-column: 1;
+      grid-row: 2;
+      padding-left: 0.55rem;
+      margin-top: -0.3rem;
+    }
+    .tlist form {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+    }
+    .grip {
+      grid-column: 3;
+      grid-row: 1 / span 2;
+    }
+  }
+</style>

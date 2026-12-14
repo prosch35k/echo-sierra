@@ -3,8 +3,10 @@ import Base from '../layouts/Base.astro';
 import '../styles/app.css';
 import { testLoginOn, needsKey } from '../server/testlogin';
 import { vatsimConfigured, safeNext } from '../server/vatsim';
-import { TRAININGS } from '../server/trainings';
+import { trainings } from '../server/trainings';
 export const prerender = false;
+
+const TRAININGS = await trainings();
 
 const next = safeNext(Astro.url.searchParams.get('next'));
 if (Astro.locals.user) return Astro.redirect(next);

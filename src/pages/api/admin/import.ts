@@ -2,7 +2,7 @@ import type { APIRoute } from 'astro';
 import { db, now } from '../../../server/db';
 import { cleanBlocks } from '../../../server/blocks';
 import { slugify } from '../../../server/courses';
-import { TRAININGS } from '../../../server/trainings';
+import { trainings } from '../../../server/trainings';
 import { body, handle, json, need } from '../../../server/http';
 export const prerender = false;
 
@@ -19,6 +19,7 @@ export const POST: APIRoute = ({ request, locals }) =>
     const b = await body<{ format: string; courses: In[]; publish?: boolean }>(request);
     if (b.format !== 'echo-sierra-courses' || !Array.isArray(b.courses)) throw new Error('This is not an Echo Sierra course file.');
     const d = db();
+    const TRAININGS = await trainings();
     const t = now();
     const made: { id: number; title: string; lessons: number }[] = [];
     for (const c of b.courses.slice(0, 50)) {

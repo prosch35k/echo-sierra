@@ -4,7 +4,7 @@ import '../../styles/app.css';
 import { db, now } from '../../server/db';
 import { allCourses, slugify, outline, type Course, type OutlineItem } from '../../server/courses';
 import AdminOutline from '../../components/AdminOutline.astro';
-import { TRAININGS } from '../../server/trainings';
+import { trainings } from '../../server/trainings';
 export const prerender = false;
 
 const u = Astro.locals.user;
@@ -27,6 +27,7 @@ async function freeSlug(table: 'courses' | 'lessons', base: string, courseId?: n
   return `${base}-${Date.now()}`;
 }
 
+const TRAININGS = await trainings();
 if (Astro.request.method === 'POST') {
   const f = await Astro.request.formData();
   const action = String(f.get('action'));
@@ -253,7 +254,7 @@ const lessons = ol?.lessons ?? [];
                   <input type="hidden" name="id" value={course.id} />
                   <label class="field">Title<input name="title" type="text" required value={course.title} /></label>
                   <label class="field">
-                    For
+                    <span class="forl">For <a class="small" href="/admin/trainings/">Edit list</a></span>
                     <select name="training" title="Only students in this training see the course">
                       <option value="">Everyone</option>
                       {TRAININGS.map((t) => <option selected={course.training === t}>{t}</option>)}
@@ -708,6 +709,15 @@ const lessons = ol?.lessons ?? [];
     height: 2.6rem;
     box-sizing: border-box;
     padding-block: 0;
+  }
+  .forl {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  .forl a {
+    font-weight: 400;
+    color: var(--ink-3);
   }
   .tight {
     padding-block: clamp(1.25rem, 0.75rem + 1.5vw, 2rem) 1rem;
