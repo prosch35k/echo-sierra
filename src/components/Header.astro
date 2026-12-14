@@ -32,7 +32,8 @@ const home = url('');
     </nav>
 
     <div class="actions">
-      <a class="dash-link" href={url('learn/')}>Courses</a>
+      <a class="dash-link in-link" href={url('learn/')}>Courses</a>
+      <a class="dash-link out-link" href="/login/">Log in</a>
       <a class="btn btn-primary btn-small getstarted" href={url('get-started/')}>Get Started</a>
       <details class="me bell">
         <summary aria-label="Notifications" title="Notifications">
@@ -70,8 +71,9 @@ const home = url('');
         </summary>
         <ul>
           {nav.map((n) => <li><a href={`${home}#${n.href}`}>{n.label}</a></li>)}
-          <li><a href={url('learn/')}>Courses</a></li>
+          <li class="in-only"><a href={url('learn/')}>Courses</a></li>
           <li class="in-only"><a href="/account/">Personal details</a></li>
+          <li class="out-only"><a href="/login/">Log in</a></li>
         </ul>
       </details>
     </div>
@@ -171,11 +173,18 @@ const home = url('');
   .site-header[data-auth='unknown'] .getstarted {
     display: none;
   }
-  .in-only {
+  .in-only,
+  .out-only {
     display: none;
   }
-  .site-header[data-auth='in'] .in-only {
+  .site-header[data-auth='in'] .in-only,
+  .site-header[data-auth='out'] .out-only {
     display: list-item;
+  }
+  /* Courses when logged in, Log in when not; neither until we know. */
+  .site-header:not([data-auth='in']) .in-link,
+  .site-header:not([data-auth='out']) .out-link {
+    display: none;
   }
   .me summary {
     list-style: none;
