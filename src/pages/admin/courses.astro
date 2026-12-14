@@ -5,6 +5,7 @@ import { db, now } from '../../server/db';
 import { allCourses, slugify, outline, type Course, type OutlineItem } from '../../server/courses';
 import AdminOutline from '../../components/AdminOutline.astro';
 import { trainings } from '../../server/trainings';
+import { ICONS } from '../../lib/icons';
 export const prerender = false;
 
 const u = Astro.locals.user;
@@ -58,6 +59,22 @@ if (Astro.request.method === 'POST') {
         .run();
       return Astro.redirect(`/admin/courses/?c=${id}&saved=1`);
     }
+  } else if (action === 'add-amendment' || action === 'edit-amendment') {
+    // Amendment record: a dated note of what changed in the course.
+    const text = String(f.get('text') ?? '').trim().slice(0, 4000);
+    const day = String(f.get('made_on') ?? '');
+    const madeOn = /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : new Date().toISOString().slice(0, 10);
+    if (!text) err = 'Write what was changed.';
+    else {
+      if (action === 'add-amendment')
+        await db().prepare('INSERT INTO course_amendments (course_id, made_on, text, cid, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)').bind(id, madeOn, text, u.cid, now(), now()).run();
+      else
+        await db().prepare('UPDATE course_amendments SET made_on = ?, text = ?, updated_at = ? WHERE id = ? AND course_id = ?').bind(madeOn, text, now(), Number(f.get('aid')), id).run();
+      return Astro.redirect(`/admin/courses/?c=${id}#amend`);
+    }
+  } else if (action === 'delete-amendment') {
+    await db().prepare('DELETE FROM course_amendments WHERE id = ? AND course_id = ?').bind(Number(f.get('aid')), id).run();
+    return Astro.redirect(`/admin/courses/?c=${id}#amend`);
   } else if (action === 'delete-course') {
     // Deletes the course with its sections, lessons, their history and students' progress.
     await db().prepare('DELETE FROM courses WHERE id = ?').bind(id).run();
@@ -180,14 +197,26 @@ const courses = await allCourses();
 const course: Course | undefined = courses.find((c) => c.id === sel);
 const ol = course ? await outline(course.id, u.cid, true) : null;
 const lessons = ol?.lessons ?? [];
+const { results: amendments } = course
+  ? await db()
+      .prepare(
+        `SELECT a.id, a.made_on, a.text, coalesce(nullif(u.name, ''), 'CID ' || a.cid) AS who
+         FROM course_amendments a LEFT JOIN users u ON u.cid = a.cid WHERE a.course_id = ? ORDER BY a.made_on, a.id`,
+      )
+      .bind(course.id)
+      .all<{ id: number; made_on: string; text: string; who: string }>()
+  : { results: [] };
+const MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+const day = (d: string) => `${d.slice(8, 10)} ${MON[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
+const today = new Date().toISOString().slice(0, 10);
 ---
 
 <Base title="Edit courses · Echo Sierra" user={u}>
   <div class="app">
-    <header class="page-head wrap tight">
+    <header class:list={["page-head wrap tight", course && "wide"]}>
       <h1>Edit courses</h1>
     </header>
-    <section class="section wrap grid">
+    <section class:list={["section wrap grid", course && "has-amend"]}>
       <aside class="side">
         <h2 class="h">Courses</h2>
         {
@@ -307,6 +336,57 @@ const lessons = ol?.lessons ?? [];
           )
         }
       </div>
+      {
+        course && (
+          <aside class="amend" id="amend" aria-labelledby="amend-h">
+            <h2 class="h" id="amend-h">Amendment record</h2>
+            <p class="small muted">What changed in this course, and when. Only training staff see this.</p>
+            <details class="am-new" open={amendments.length === 0}>
+              <summary class="btn btn-quiet btn-small">+ New entry</summary>
+              <form method="post" class="am-form">
+                <input type="hidden" name="action" value="add-amendment" />
+                <input type="hidden" name="id" value={course.id} />
+                <label class="field">Date<input type="date" name="made_on" value={today} required /></label>
+                <label class="field">What changed<textarea name="text" rows="3" required placeholder="For example: 2.3 Documentation updated for the new LOP." /></label>
+                <button class="btn btn-primary btn-small" type="submit">Add entry</button>
+              </form>
+            </details>
+            {amendments.length > 0 && (
+              <ol class="am-list" reversed>
+                {[...amendments].reverse().map((a, i) => (
+                  <li id={`am${a.id}`}>
+                    <div class="am-h">
+                      <span class="am-no data">No. {amendments.length - i}</span>
+                      <span class="data small">{day(a.made_on)}</span>
+                      <span class="am-ctl">
+                        <details class="am-edit">
+                          <summary class="linkish small">Edit</summary>
+                          <form method="post" class="am-form">
+                            <input type="hidden" name="action" value="edit-amendment" />
+                            <input type="hidden" name="id" value={course.id} />
+                            <input type="hidden" name="aid" value={a.id} />
+                            <label class="field">Date<input type="date" name="made_on" value={a.made_on} required /></label>
+                            <label class="field">What changed<textarea name="text" rows="3" required>{a.text}</textarea></label>
+                            <button class="btn btn-primary btn-small" type="submit">Save</button>
+                          </form>
+                        </details>
+                        <form method="post" onsubmit="return confirm('Delete this entry from the amendment record?')">
+                          <input type="hidden" name="action" value="delete-amendment" />
+                          <input type="hidden" name="id" value={course.id} />
+                          <input type="hidden" name="aid" value={a.id} />
+                          <button class="am-del" type="submit" aria-label="Delete entry" title="Delete entry"><Fragment set:html={ICONS.trash(16)} /></button>
+                        </form>
+                      </span>
+                    </div>
+                    <p class="am-t">{a.text}</p>
+                    <p class="small muted">{a.who}</p>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </aside>
+        )
+      }
     </section>
   </div>
 </Base>
@@ -767,9 +847,122 @@ const lessons = ol?.lessons ?? [];
       grid-column: 1 / -1;
     }
   }
+  /* Amendment record: a third column on wide screens, under the contents otherwise */
+  .grid.has-amend,
+  .page-head.wide {
+    width: min(100% - 2.5rem, 104rem);
+  }
+  .grid.has-amend {
+    grid-template-columns: 15rem minmax(0, 1fr) 19rem;
+  }
+  .amend {
+    position: sticky;
+    top: 5rem;
+    max-height: calc(100vh - 6rem);
+    overflow-y: auto;
+    padding: 1rem 1.1rem;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+  }
+  .amend .h {
+    margin-bottom: 0.3rem;
+  }
+  .am-new {
+    margin: 0.8rem 0 0.4rem;
+  }
+  .am-new > summary,
+  .am-edit > summary {
+    list-style: none;
+    cursor: pointer;
+  }
+  .am-new > summary::-webkit-details-marker,
+  .am-edit > summary::-webkit-details-marker {
+    display: none;
+  }
+  .am-new[open] > summary {
+    display: none;
+  }
+  .am-form {
+    display: grid;
+    gap: 0.6rem;
+    margin-top: 0.6rem;
+  }
+  .am-form button {
+    justify-self: start;
+  }
+  .am-list {
+    list-style: none;
+    margin: 0.8rem 0 0;
+    padding: 0;
+  }
+  .am-list li {
+    padding: 0.75rem 0;
+    border-top: 1px solid var(--rule);
+  }
+  .am-h {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem 0.6rem;
+  }
+  .am-no {
+    font-weight: 700;
+    font-size: var(--step--1);
+  }
+  .am-ctl {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+  }
+  .am-edit[open] {
+    flex-basis: 100%;
+  }
+  .am-h:has(.am-edit[open]) .am-ctl {
+    flex-basis: 100%;
+    flex-wrap: wrap;
+  }
+  .am-del {
+    display: inline-grid;
+    place-items: center;
+    width: 1.8rem;
+    height: 1.8rem;
+    border: 0;
+    background: none;
+    border-radius: 3px;
+    color: var(--bad-ink);
+    cursor: pointer;
+  }
+  .am-del:hover {
+    background: var(--hover);
+  }
+  .am-t {
+    margin: 0.35rem 0 0.2rem;
+    white-space: pre-wrap;
+    line-height: 1.45;
+  }
+  @media (max-width: 1200px) {
+    .grid.has-amend,
+    .page-head.wide {
+      width: min(100% - 2.5rem, var(--wrap));
+    }
+    .grid.has-amend {
+      grid-template-columns: 15rem minmax(0, 1fr);
+    }
+    .amend {
+      grid-column: 2;
+      position: static;
+      max-height: none;
+    }
+  }
   @media (max-width: 860px) {
-    .grid {
+    .grid,
+    .grid.has-amend {
       grid-template-columns: 1fr;
+    }
+    .amend {
+      grid-column: auto;
     }
   }
 </style>

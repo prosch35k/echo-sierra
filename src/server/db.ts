@@ -203,6 +203,19 @@ const MIGRATIONS: string[] = [
     PRIMARY KEY (cid, lesson_id, block_id)
   )
   `,
+  // 10: amendment record per course, written by training staff
+  `
+  CREATE TABLE course_amendments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    course_id INTEGER NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+    made_on TEXT NOT NULL,
+    text TEXT NOT NULL,
+    cid INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE INDEX course_amendments_course ON course_amendments(course_id, made_on)
+  `,
 ];
 
 let ready: Promise<void> | null = null;

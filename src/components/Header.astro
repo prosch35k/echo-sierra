@@ -92,10 +92,19 @@ const home = url('');
     b.addEventListener('click', () => {
       const root = document.documentElement;
       const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-      root.dataset.theme = dark ? 'light' : 'dark';
-      try {
-        localStorage.setItem('es-theme', root.dataset.theme);
-      } catch {}
+      const flip = () => {
+        root.dataset.theme = dark ? 'light' : 'dark';
+        try {
+          localStorage.setItem('es-theme', root.dataset.theme);
+        } catch {}
+      };
+      // A soft cross-fade between the two looks (skipped for people who prefer less motion).
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return flip();
+      const doc = document as Document & { startViewTransition?: (f: () => void) => unknown };
+      if (doc.startViewTransition) return void doc.startViewTransition(flip);
+      root.classList.add('theme-fade');
+      flip();
+      setTimeout(() => root.classList.remove('theme-fade'), 450);
     }),
   );
 
