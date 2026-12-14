@@ -10,7 +10,7 @@ Everything here is behind "Log in with VATSIM".
 
 **Training staff**
 - **Edit courses** (`/admin/courses/`): create courses, each for one training (S1, S2, T2 APS, …) or for everyone. Organise each course into sections and subsections, and add lessons to them; move things with the arrows and the section menu next to each lesson.
-- **Lesson editor**: build a lesson from blocks: text, note box, image, video (YouTube or Vimeo), quiz and simulator exercise. Changes save themselves as a draft every few seconds. Students see nothing until you press **Publish**, and keep seeing the last published version while you work on the next. **Preview** shows the draft as a student would see it. Every published version is kept and can be restored.
+- **Lesson editor**: build a lesson from blocks: text, note box, image, video (YouTube or Vimeo), quiz, simulator exercise and booking calendar (mentors and staff add sessions on the lesson page; students sign up until the places are taken). Changes save themselves as a draft every few seconds. Students see nothing until you press **Publish**, and keep seeing the last published version while you work on the next. **Preview** shows the draft as a student would see it. Every published version is kept and can be restored.
 - **People** (`/admin/people/`): everyone who has logged in. Set each person's role (student, mentor, training staff) and, for students, their training. The training decides which courses a student sees.
 
 **Students** see the courses for their own training plus the ones for everyone. They can mark lessons as done, and take quizzes as often as they like; their results are saved. Simulator exercises open the radar simulator in a new tab. None of this counts as a session with a mentor.

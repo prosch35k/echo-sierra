@@ -110,6 +110,28 @@ const MIGRATIONS: string[] = [
   CREATE INDEX sections_course ON sections(course_id);
   ALTER TABLE lessons ADD COLUMN section_id INTEGER REFERENCES sections(id) ON DELETE SET NULL
   `,
+  // 4: booking calendar blocks in lessons: sessions mentors offer, and who signed up
+  `
+  CREATE TABLE booking_sessions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    lesson_id INTEGER NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
+    block_id TEXT NOT NULL,
+    mentor INTEGER NOT NULL REFERENCES users(cid),
+    start_at INTEGER NOT NULL,
+    end_at INTEGER NOT NULL,
+    place TEXT NOT NULL,
+    seats INTEGER NOT NULL DEFAULT 1,
+    note TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX booking_sessions_block ON booking_sessions(lesson_id, block_id, start_at);
+  CREATE TABLE booking_signups (
+    session_id INTEGER NOT NULL REFERENCES booking_sessions(id) ON DELETE CASCADE,
+    cid INTEGER NOT NULL REFERENCES users(cid) ON DELETE CASCADE,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (session_id, cid)
+  )
+  `,
 ];
 
 let ready: Promise<void> | null = null;

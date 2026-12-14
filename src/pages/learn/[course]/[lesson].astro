@@ -22,6 +22,7 @@ const title = draft ? lesson.title : (lesson.published_title ?? lesson.title);
 const blocks = parseBlocks(draft ? lesson.blocks : lesson.published_blocks);
 const html = renderBlocks(blocks, { simBase: '/sim/', mediaBase: '/media/' });
 const quizzes = blocks.filter((b) => b.type === 'quiz').map((b) => quizForStudent(b as any));
+const bookings = blocks.filter((b) => b.type === 'booking').map((b) => b.id);
 
 const ol = await outline(course.id, u.cid);
 const all = ol.lessons;
@@ -80,7 +81,7 @@ const last = Object.fromEntries(attempts.map((a) => [a.block_id, { answers: JSON
       </footer>
     </article>
   </div>
-  <script type="application/json" id="quiz-data" set:html={JSON.stringify({ lesson: lesson.id, quizzes, last, draft }).replace(/</g, '\\u003c')} />
+  <script type="application/json" id="quiz-data" set:html={JSON.stringify({ lesson: lesson.id, quizzes, last, draft, bookings }).replace(/</g, '\\u003c')} />
 </Base>
 
 <script>
@@ -143,6 +144,100 @@ const last = Object.fromEntries(attempts.map((a) => [a.block_id, { answers: JSON
       });
     };
     render(data.last[quiz.id]?.answers ?? []);
+  }
+
+  // ---------- Booking calendars ----------
+  type Person = { cid: number; name: string; training: string | null };
+  type Sess = {
+    id: number; mentor: number; mentor_name: string; start_at: number; end_at: number; place: string; seats: number; note: string;
+    taken: number; mine: boolean; canEdit: boolean; people?: Person[];
+  };
+  type BookData = { me: { cid: number; canAdd: boolean; staff: boolean }; places: string[]; sessions: Sess[] };
+  const MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+  const WD = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+  const day = (t: number) => { const d = new Date(t * 1000); return `${WD[d.getUTCDay()]} ${String(d.getUTCDate()).padStart(2, '0')} ${MON[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
+  const hm = (t: number) => new Date(t * 1000).toISOString().slice(11, 16).replace(':', '');
+
+  for (const blockId of (data as any).bookings as string[]) {
+    const root = document.querySelector<HTMLElement>(`[data-book="${CSS.escape(blockId)}"]`);
+    if (!root) continue;
+    const api = async (payload?: object) => {
+      const r = payload
+        ? await fetch('/api/learn/sessions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lesson: data.lesson, block: blockId, ...payload }) })
+        : await fetch(`/api/learn/sessions?lesson=${data.lesson}&block=${encodeURIComponent(blockId)}`);
+      if (!r.ok) throw new Error((await r.text()) || 'Something went wrong');
+      return (await r.json()) as BookData;
+    };
+    let formOpen = false;
+    const render = (b: BookData, err = '') => {
+      const today = Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate()) / 1000;
+      const times = [...Array(96)].map((_, i) => `${String(Math.floor(i / 4)).padStart(2, '0')}${String((i % 4) * 15).padStart(2, '0')}`);
+      const opt = (v: string, sel: string) => `<option value="${v}"${v === sel ? ' selected' : ''}>${v}Z</option>`;
+      const form = b.me.canAdd
+        ? `<div class="bk-add">${formOpen
+            ? `<div class="bk-form">
+                <label class="field">Date<select data-f="date">${[...Array(120)].map((_, i) => `<option value="${today + i * 86400}">${day(today + i * 86400)}</option>`).join('')}</select></label>
+                <label class="field">From<select data-f="from">${times.map((t) => opt(t, '1800')).join('')}</select></label>
+                <label class="field">To<select data-f="to">${times.map((t) => opt(t, '2000')).join('')}</select></label>
+                <label class="field">Where<select data-f="place">${b.places.map((p) => `<option>${esc(p)}</option>`).join('')}</select></label>
+                <label class="field">Places<input type="number" data-f="seats" min="1" max="50" value="1"></label>
+                <label class="field wide">Note <span class="hint">(optional)</span><input type="text" data-f="note" maxlength="300" placeholder="For example: bring your questions about phraseology"></label>
+                <div class="row"><button type="button" class="btn btn-primary btn-small" data-act="save">Add session</button><button type="button" class="linkish small" data-act="close">Cancel</button></div>
+              </div>`
+            : `<button type="button" class="btn btn-quiet btn-small" data-act="open">+ Add session</button>`}</div>`
+        : '';
+      const list = b.sessions.length
+        ? `<ul class="bk-list">${b.sessions.map((s) => {
+            const left = s.seats - s.taken;
+            const full = left <= 0;
+            const student = s.mine
+              ? `<span class="bk-mine">✓ You're signed up</span><button type="button" class="linkish small" data-act="cancel" data-s="${s.id}">Cancel</button>`
+              : full
+                ? `<span class="bk-full">Full</span>`
+                : `<button type="button" class="btn btn-primary btn-small" data-act="signup" data-s="${s.id}">Sign up</button>`;
+            const people = s.people
+              ? `<div class="bk-people">${s.people.length
+                  ? `<span class="small muted">Signed up:</span> ${s.people.map((p) => `<span class="bk-p">${esc(p.name)}${p.training ? ` <span class="muted">${esc(p.training)}</span>` : ''}${s.canEdit ? ` <button type="button" class="x" title="Remove ${esc(p.name)}" aria-label="Remove ${esc(p.name)}" data-act="remove" data-s="${s.id}" data-cid="${p.cid}">×</button>` : ''}</span>`).join('')}`
+                  : '<span class="small muted">No one signed up yet.</span>'}</div>`
+              : '';
+            return `<li class="bk-s${s.mine ? ' mine' : ''}">
+              <div class="bk-when"><b>${day(s.start_at)}</b><span class="data">${hm(s.start_at)}–${hm(s.end_at)}Z</span></div>
+              <div class="bk-what"><span>${esc(s.place)} · ${esc(s.mentor_name)}</span>
+                <span class="small muted">${full ? 'No places left' : `${left} of ${s.seats} place${s.seats === 1 ? '' : 's'} left`}</span>
+                ${s.note ? `<span class="small">${esc(s.note)}</span>` : ''}${people}</div>
+              <div class="bk-act">${b.me.canAdd ? (s.canEdit ? `<button type="button" class="linkish small danger" data-act="delete" data-s="${s.id}" data-n="${s.taken}">Remove session</button>` : '') : student}</div>
+            </li>`;
+          }).join('')}</ul>`
+        : `<p class="small muted bk-none">${b.me.canAdd ? 'No sessions yet. Add one for students to sign up to.' : 'No sessions to book right now. Check back later.'}</p>`;
+      root.innerHTML = (err ? `<p class="notice error small">${esc(err)}</p>` : '') + list + form;
+      const v = (k: string) => root.querySelector<HTMLInputElement>(`[data-f="${k}"]`)!.value;
+      root.querySelectorAll<HTMLElement>('[data-act]').forEach((el) =>
+        el.addEventListener('click', async () => {
+          const act = el.dataset.act!;
+          if (act === 'open' || act === 'close') { formOpen = act === 'open'; return render(b); }
+          if (act === 'delete' && !confirm(Number(el.dataset.n) ? `Remove this session? ${el.dataset.n} signed-up student${el.dataset.n === '1' ? '' : 's'} will lose their place.` : 'Remove this session?')) return;
+          if (act === 'remove' && !confirm('Remove this student from the session?')) return;
+          let payload: any = { action: act, session: Number(el.dataset.s), cid: Number(el.dataset.cid) };
+          if (act === 'save') {
+            const d0 = Number(v('date'));
+            const toS = (x: string) => d0 + Number(x.slice(0, 2)) * 3600 + Number(x.slice(2)) * 60;
+            let end = toS(v('to'));
+            const start = toS(v('from'));
+            if (end <= start) end += 86400; // ends after midnight
+            payload = { action: 'add', start, end, place: v('place'), seats: Number(v('seats')), note: v('note') };
+          }
+          (el as HTMLButtonElement).disabled = true;
+          try {
+            const nb = await api(payload);
+            if (act === 'save') formOpen = false;
+            render(nb);
+          } catch (e) {
+            render(b, (e as Error).message);
+          }
+        }),
+      );
+    };
+    api().then((b) => render(b)).catch((e) => (root.innerHTML = `<p class="notice error small">${esc((e as Error).message)}</p>`));
   }
 
   const btn = document.getElementById('done') as HTMLButtonElement;

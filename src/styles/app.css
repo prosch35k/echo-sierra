@@ -398,3 +398,126 @@ figcaption {
   font-family: var(--font-display);
   font-weight: 600;
 }
+
+/* Booking calendar */
+.b-book {
+  max-width: 52rem;
+  background: #fff;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  padding: 1.4rem 1.5rem;
+  display: grid;
+  gap: 0.6rem;
+}
+.b-book h3 {
+  font-size: var(--step-1);
+}
+.bk-list {
+  list-style: none;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  border-top: 1px solid var(--rule);
+}
+.bk-s {
+  display: grid;
+  grid-template-columns: 11rem 1fr auto;
+  gap: 1rem;
+  align-items: start;
+  padding: 0.85rem 0.5rem;
+  border-bottom: 1px solid var(--rule);
+}
+.bk-s.mine {
+  background: #e6f3ea;
+}
+.bk-when {
+  display: grid;
+  gap: 0.15rem;
+  font-size: 0.9rem;
+}
+.bk-when b {
+  font-family: var(--font-display);
+}
+.bk-what {
+  display: grid;
+  gap: 0.2rem;
+}
+.bk-act {
+  display: flex;
+  gap: 0.8rem;
+  align-items: center;
+  justify-self: end;
+}
+.bk-mine {
+  color: #2f7d4f;
+  font-weight: 600;
+  font-size: var(--step--1);
+  white-space: nowrap;
+}
+.bk-full {
+  color: var(--ink-3);
+  font-size: var(--step--1);
+  font-weight: 600;
+}
+.bk-people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+  margin-top: 0.3rem;
+}
+.bk-p {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: var(--step--1);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  padding: 0.1rem 0.3rem 0.1rem 0.6rem;
+}
+.bk-p .x {
+  border: 0;
+  background: none;
+  color: var(--ink-3);
+  cursor: pointer;
+  font-size: 1rem;
+  line-height: 1;
+}
+.bk-p .x:hover {
+  color: #a32019;
+}
+.bk-none {
+  padding: 0.6rem 0;
+}
+.bk-add {
+  margin-top: 0.6rem;
+}
+.bk-form {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr 1.3fr 0.8fr;
+  gap: 0.7rem;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  padding: 1rem;
+}
+.bk-form .wide,
+.bk-form .row {
+  grid-column: 1 / -1;
+}
+.bk-form .row {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+}
+@media (max-width: 760px) {
+  .bk-s {
+    grid-template-columns: 1fr;
+  }
+  .bk-act {
+    justify-self: start;
+  }
+  .bk-form {
+    grid-template-columns: 1fr 1fr;
+  }
+}

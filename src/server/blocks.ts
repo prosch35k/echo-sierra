@@ -12,7 +12,8 @@ export type Block =
   | { id: string; type: 'image'; key: string; alt: string; caption: string }
   | { id: string; type: 'video'; url: string; caption: string }
   | { id: string; type: 'quiz'; title: string; questions: Question[] }
-  | { id: string; type: 'sim'; title: string; scenario: string; md: string; doc?: Doc };
+  | { id: string; type: 'sim'; title: string; scenario: string; md: string; doc?: Doc }
+  | { id: string; type: 'booking'; title: string; md: string; doc?: Doc };
 
 export interface Question {
   q: string;
@@ -107,6 +108,8 @@ export function cleanBlocks(input: unknown): Block[] {
         return { id, type: 'image', key: /^[\w./-]{1,120}$/.test(b.key) ? b.key : '', alt: str(b.alt, 300), caption: str(b.caption, 500) };
       case 'video':
         return { id, type: 'video', url: str(b.url, 500), caption: str(b.caption, 500) };
+      case 'booking':
+        return { id, type: 'booking', title: str(b.title, 200), ...richIn(b, 4000) };
       case 'sim':
         return { id, type: 'sim', title: str(b.title, 200), scenario: SCENARIOS.some((s) => s.id === b.scenario) ? b.scenario : SCENARIOS[0].id, ...richIn(b, 4000) };
       case 'quiz':
@@ -170,6 +173,8 @@ export function renderBlocks(blocks: Block[], opts: { simBase: string; mediaBase
         }
         case 'quiz':
           return `<section class="b-quiz" data-quiz="${esc(b.id)}"></section>`;
+        case 'booking':
+          return `<section class="b-book"><p class="b-k">Book a session</p><h3>${esc(b.title || 'Sessions')}</h3>${b.md || b.doc ? `<div class="prose">${rich(b)}</div>` : ''}<div class="book" data-book="${esc(b.id)}"><p class="small muted">Loading sessions…</p></div></section>`;
       }
     })
     .join('\n');

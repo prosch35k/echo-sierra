@@ -105,7 +105,8 @@ const state = {
     | { id: string; type: 'image'; key: string; alt: string; caption: string }
     | { id: string; type: 'video'; url: string; caption: string }
     | { id: string; type: 'quiz'; title: string; questions: Q[] }
-    | { id: string; type: 'sim'; title: string; scenario: string; md: string; doc?: any };
+    | { id: string; type: 'sim'; title: string; scenario: string; md: string; doc?: any }
+    | { id: string; type: 'booking'; title: string; md: string; doc?: any };
 
   const S = JSON.parse(document.getElementById('ed-data')!.textContent!);
   let blocks: B[] = S.blocks;
@@ -121,7 +122,7 @@ const state = {
   const esc = (s: string) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
   const uid = () => 'b' + Math.random().toString(36).slice(2, 9);
 
-  const LABEL: Record<B['type'], string> = { text: 'Text', callout: 'Note box', image: 'Image', video: 'Video', quiz: 'Quiz', sim: 'Simulator exercise' };
+  const LABEL: Record<B['type'], string> = { text: 'Text', callout: 'Note box', image: 'Image', video: 'Video', quiz: 'Quiz', sim: 'Simulator exercise', booking: 'Booking calendar' };
   const NEW: Record<B['type'], () => B> = {
     text: () => ({ id: uid(), type: 'text', md: '' }),
     callout: () => ({ id: uid(), type: 'callout', tone: 'note', md: '' }),
@@ -129,6 +130,7 @@ const state = {
     video: () => ({ id: uid(), type: 'video', url: '', caption: '' }),
     quiz: () => ({ id: uid(), type: 'quiz', title: '', questions: [{ q: '', options: ['', ''], correct: 0, explain: '' }] }),
     sim: () => ({ id: uid(), type: 'sim', title: '', scenario: S.scenarios[0].id, md: '' }),
+    booking: () => ({ id: uid(), type: 'booking', title: '', md: '' }),
   };
 
   // ---------- Saving ----------
@@ -470,6 +472,10 @@ const state = {
           <p class="small ${b.url && !ok ? 'warn' : 'muted'}" data-vmsg>${!b.url ? 'Paste a link to the video.' : ok ? 'Recognised. Students will see the video in the lesson.' : 'Not a YouTube or Vimeo link: students will get a plain link instead.'}</p>
           ${ok ? `<div class="b-frame small-frame"><iframe src="${esc(ok)}" title="Video preview" loading="lazy" allowfullscreen></iframe></div>` : ''}`;
       }
+      case 'booking':
+        return `<label class="field">Title<input type="text" data-f="title" value="${esc(b.title)}" placeholder="For example: Book your introductory meeting"></label>
+          <label class="field">Text above the calendar <span class="hint">(optional)</span></label>${mdEditor(b, 3, 'What the session is for, what to prepare…')}
+          <p class="small muted">Mentors and training staff add sessions on the lesson page itself; students sign up there. Removing this block hides its sessions.</p>`;
       case 'sim':
         return `<div class="two"><label class="field">Title<input type="text" data-f="title" value="${esc(b.title)}" placeholder="For example: Vectoring to the ILS"></label>
           <label class="field">Scenario<select data-f="scenario">${S.scenarios.map((s: any) => `<option value="${s.id}"${s.id === b.scenario ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label></div>
