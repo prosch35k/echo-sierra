@@ -72,8 +72,8 @@ const state = {
         <section class="panel">
           <h2 class="h">Address</h2>
           <label class="field">
-            <span class="hint data">/learn/{course.slug}/</span>
-            <input id="slug" type="text" />
+            <span class="addr data"><span class="muted">/learn/{course.slug}/</span><b id="slug"></b>/</span>
+            <span class="hint">Follows the lesson title.</span>
           </label>
         </section>
         <section class="panel">
@@ -158,9 +158,9 @@ const state = {
     saving = (async () => {
       try {
         dirty = false;
-        const r = await api('PUT', { title, slug, blocks });
+        const r = await api('PUT', { title, blocks });
         slug = r.slug;
-        ($('#slug') as HTMLInputElement).value = slug;
+        $('#slug').textContent = slug;
         $('#updated').textContent = 'just now';
         setStatus('Draft saved', 'ok');
         renderSide();
@@ -676,12 +676,7 @@ const state = {
     title = titleIn.value;
     touch();
   });
-  const slugIn = $('#slug') as HTMLInputElement;
-  slugIn.value = slug;
-  slugIn.addEventListener('change', () => {
-    slug = slugIn.value;
-    touch();
-  });
+  $('#slug').textContent = slug;
   $('#save').onclick = () => save();
   $('#publish').onclick = async () => {
     const empty = blocks.filter((b) => b.type === 'quiz').some((b: any) => b.questions.some((q: Q) => !q.q.trim() || q.options.some((o) => !o.trim())));
@@ -822,6 +817,10 @@ const state = {
     gap: 0.5rem;
     padding: 0.45rem 0;
     border-top: 1px solid var(--rule);
+  }
+  .addr {
+    font-size: 0.85rem;
+    word-break: break-all;
   }
   .help code {
     font-size: 0.85em;

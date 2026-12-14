@@ -17,15 +17,14 @@ export const PUT: APIRoute = ({ params, request, locals }) =>
   handle(async () => {
     const u = need(locals.user, 'staff');
     const l = await lesson(params.id);
-    const b = await body<{ title: string; slug?: string; blocks: unknown }>(request);
+    const b = await body<{ title: string; blocks: unknown }>(request);
     const title = String(b.title ?? '').trim().slice(0, 200) || 'Untitled lesson';
     const blocks = cleanBlocks(b.blocks);
-    let slug = l.slug;
-    if (b.slug !== undefined && slugify(String(b.slug)) !== l.slug) {
-      slug = slugify(String(b.slug));
-      const taken = await db().prepare('SELECT 1 FROM lessons WHERE course_id = ? AND slug = ? AND id != ?').bind(l.course_id, slug, l.id).first();
-      if (taken) throw new Error(`Another lesson in this course already uses the address “${slug}”.`);
-    }
+    // The address follows the title: "Departure clearance" -> /learn/<course>/departure-clearance/.
+    // If another lesson in the course already has it, add -2, -3, ...
+    const base = slugify(title);
+    let slug = base;
+    for (let i = 2; await db().prepare('SELECT 1 FROM lessons WHERE course_id = ? AND slug = ? AND id != ?').bind(l.course_id, slug, l.id).first(); i++) slug = `${base}-${i}`;
     const t = now();
     await db()
       .prepare('UPDATE lessons SET title = ?, slug = ?, blocks = ?, updated_by = ?, updated_at = ? WHERE id = ?')
