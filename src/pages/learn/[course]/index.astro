@@ -23,9 +23,9 @@ const done = lessons.filter((l) => l.done).length;
       <h1>{course.title}</h1>
       {course.summary && <p class="lede muted">{course.summary}</p>}
       <div class="head-row">
-        <p class="data muted small">{done} of {lessons.length} lessons done</p>
         {next && <a class="btn btn-primary btn-small" href={`/learn/${course.slug}/${next.slug}/`}>{done ? 'Continue' : 'Start'}: {next.title}</a>}
         {u.role === 'staff' && <a class="btn btn-quiet btn-small" href={`/admin/courses/?c=${course.id}`}>Edit course</a>}
+        <p class="data muted small count">{done} of {lessons.length} lessons done</p>
       </div>
     </header>
     <section class="section wrap narrow">
@@ -50,5 +50,8 @@ const done = lessons.filter((l) => l.done).length;
   }
   .outline {
     max-width: 52rem;
+  }
+  .count {
+    margin: 0 0 0 auto;
   }
 </style>
