@@ -9,7 +9,7 @@ export default defineConfig(() => ({
     env: {
       DB: bindings.d1({ name: 'echo-sierra' }),
       // Lesson images. Workers KV: included in the free plan, no card needed (R2 would need one).
-      LESSON_MEDIA: bindings.kv(),
+      LESSON_MEDIA: bindings.kv({ id: '0e64a226deab42f4b2c6ed1687a190c1' }),
       // Used by Astro itself. Created on the first deploy; the id ties it to that namespace.
       SESSION: bindings.kv({ id: 'dc78ab1961bc4a00a3fd191ae548b265' }),
       // VATSIM Connect (the login). Set as GitHub variables/secrets, see .github/workflows/deploy.yml.
