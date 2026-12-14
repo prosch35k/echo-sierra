@@ -7,11 +7,14 @@ import { url } from '../lib';
 interface Props {
   title?: string;
   description?: string;
+  /** Logged-in user, on pages that run on the server. Prebuilt pages find out in the browser instead. */
+  user?: import('../server/auth').User | null;
 }
 
 const {
   title = 'Echo Sierra · ATC training for Sweden',
   description = 'Structured air traffic control training for Sweden FIR on VATSIM, with a browser simulator built around how we teach.',
+  user,
 } = Astro.props;
 ---
 
@@ -30,7 +33,7 @@ const {
   </head>
   <body>
     <a class="skip visually-hidden" href="#main">Skip to content</a>
-    <Header />
+    <Header user={user} />
     <main id="main">
       <slot />
     </main>

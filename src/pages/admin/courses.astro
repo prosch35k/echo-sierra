@@ -1,6 +1,5 @@
 ---
 import Base from '../../layouts/Base.astro';
-import AppBar from '../../components/AppBar.astro';
 import '../../styles/app.css';
 import { db, now } from '../../server/db';
 import { allCourses, slugify, outline, type Course, type OutlineItem } from '../../server/courses';
@@ -151,8 +150,7 @@ const sectionOptions = (ol?.sections ?? [])
   ]);
 ---
 
-<Base title="Edit courses · Echo Sierra">
-  <AppBar user={u} current="courses" />
+<Base title="Edit courses · Echo Sierra" user={u}>
   <div class="app">
     <header class="page-head wrap">
       <h1>Edit courses</h1>

@@ -50,6 +50,7 @@ async function list(u: User, lesson: number, block: string) {
     places: PLACES,
     sessions: results.map((r) => ({
       ...r,
+      locked: r.start_at - now() < 24 * 3600, // too late for students to cancel
       mine: Boolean(r.mine),
       canEdit: u.role === 'staff' || r.mentor === u.cid,
       people: mentorView ? (people.get(r.id) ?? []) : undefined,
@@ -143,6 +144,8 @@ export const POST: APIRoute = ({ request, locals }) =>
       }
       case 'cancel': {
         const s = await session();
+        // Students can't drop out at the last minute: within 24 hours they have to contact the mentor.
+        if (s.start_at - t < 24 * 3600 && !canSeeAll(u)) throw new Error('Less than 24 hours to go: you can no longer cancel here. Contact your mentor.');
         await d.prepare('DELETE FROM booking_signups WHERE session_id = ? AND cid = ?').bind(s.id, u.cid).run();
         break;
       }

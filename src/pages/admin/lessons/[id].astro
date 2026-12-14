@@ -1,6 +1,5 @@
 ---
 import Base from '../../../layouts/Base.astro';
-import AppBar from '../../../components/AppBar.astro';
 import '../../../styles/app.css';
 import { db } from '../../../server/db';
 import { fmtDate, type LessonRow, type Course } from '../../../server/courses';
@@ -39,8 +38,7 @@ const state = {
 };
 ---
 
-<Base title={`Edit: ${lesson.title} · Echo Sierra`}>
-  <AppBar user={u} current="courses" />
+<Base title={`Edit: ${lesson.title} · Echo Sierra`} user={u}>
   <div class="app ed">
     <div class="edbar">
       <div class="wrap edbar-row">

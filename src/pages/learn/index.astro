@@ -1,6 +1,5 @@
 ---
 import Base from '../../layouts/Base.astro';
-import AppBar from '../../components/AppBar.astro';
 import '../../styles/app.css';
 import { coursesFor } from '../../server/courses';
 export const prerender = false;
@@ -11,8 +10,7 @@ const courses = await coursesFor(u);
 const student = u.role === 'student';
 ---
 
-<Base title="Courses · Echo Sierra">
-  <AppBar user={u} current="learn" />
+<Base title="Courses · Echo Sierra" user={u}>
   <div class="app">
     <header class="page-head wrap">
       <h1>Courses</h1>

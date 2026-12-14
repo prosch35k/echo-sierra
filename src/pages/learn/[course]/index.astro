@@ -1,6 +1,5 @@
 ---
 import Base from '../../../layouts/Base.astro';
-import AppBar from '../../../components/AppBar.astro';
 import '../../../styles/app.css';
 import { courseBySlug, outline } from '../../../server/courses';
 import CourseOutline from '../../../components/CourseOutline.astro';
@@ -17,8 +16,7 @@ const next = lessons.find((l) => !l.done);
 const done = lessons.filter((l) => l.done).length;
 ---
 
-<Base title={`${course.title} · Echo Sierra`}>
-  <AppBar user={u} current="learn" />
+<Base title={`${course.title} · Echo Sierra`} user={u}>
   <div class="app">
     <header class="page-head wrap">
       <p class="crumb data"><a href="/learn/">Courses</a> / {course.training || 'For everyone'}</p>

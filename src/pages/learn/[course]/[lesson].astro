@@ -1,6 +1,5 @@
 ---
 import Base from '../../../layouts/Base.astro';
-import AppBar from '../../../components/AppBar.astro';
 import '../../../styles/app.css';
 import { courseBySlug, lessonBySlug, outline } from '../../../server/courses';
 import { canRead } from '../../../server/auth';
@@ -46,8 +45,7 @@ const { results: attempts } = await db()
 const last = Object.fromEntries(attempts.map((a) => [a.block_id, { answers: JSON.parse(a.answers), score: a.score, total: a.total }]));
 ---
 
-<Base title={`${title} · ${course.title}`}>
-  <AppBar user={u} current="learn" />
+<Base title={`${title} · ${course.title}`} user={u}>
   <div class="app">
     {
       draft && (
@@ -150,7 +148,7 @@ const last = Object.fromEntries(attempts.map((a) => [a.block_id, { answers: JSON
   type Person = { cid: number; name: string; training: string | null };
   type Sess = {
     id: number; mentor: number; mentor_name: string; start_at: number; end_at: number; place: string; seats: number; note: string;
-    taken: number; mine: boolean; canEdit: boolean; people?: Person[];
+    taken: number; mine: boolean; canEdit: boolean; locked: boolean; people?: Person[];
   };
   type BookData = { me: { cid: number; canAdd: boolean; staff: boolean }; places: string[]; sessions: Sess[] };
   const MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
@@ -191,7 +189,7 @@ const last = Object.fromEntries(attempts.map((a) => [a.block_id, { answers: JSON
             const left = s.seats - s.taken;
             const full = left <= 0;
             const student = s.mine
-              ? `<span class="bk-mine">✓ You're signed up</span><button type="button" class="linkish small" data-act="cancel" data-s="${s.id}">Cancel</button>`
+              ? `<span class="bk-mine">✓ You're signed up</span>${s.locked ? `<span class="small muted bk-lock">Within 24 hours: contact your mentor to cancel</span>` : `<button type="button" class="linkish small" data-act="cancel" data-s="${s.id}">Cancel</button>`}`
               : full
                 ? `<span class="bk-full">Full</span>`
                 : `<button type="button" class="btn btn-primary btn-small" data-act="signup" data-s="${s.id}">Sign up</button>`;
@@ -217,6 +215,8 @@ const last = Object.fromEntries(attempts.map((a) => [a.block_id, { answers: JSON
           if (act === 'open' || act === 'close') { formOpen = act === 'open'; return render(b); }
           if (act === 'delete' && !confirm(Number(el.dataset.n) ? `Remove this session? ${el.dataset.n} signed-up student${el.dataset.n === '1' ? '' : 's'} will lose their place.` : 'Remove this session?')) return;
           if (act === 'remove' && !confirm('Remove this student from the session?')) return;
+          if (act === 'signup' && b.sessions.find((x) => x.id === Number(el.dataset.s))?.locked && !confirm('This session starts within 24 hours. Once you sign up, you can’t cancel here. Sign up?')) return;
+          if (act === 'cancel' && !confirm('Cancel your place? You can’t cancel within 24 hours of the session.')) return;
           let payload: any = { action: act, session: Number(el.dataset.s), cid: Number(el.dataset.cid) };
           if (act === 'save') {
             const d0 = Number(v('date'));

@@ -1,6 +1,5 @@
 ---
 import Base from '../../layouts/Base.astro';
-import AppBar from '../../components/AppBar.astro';
 import '../../styles/app.css';
 import { db } from '../../server/db';
 import { adminCids, ROLE_LABEL, type Role, type User } from '../../server/auth';
@@ -41,8 +40,7 @@ const { results: people } = await db()
   .all<User & { last_seen: number }>();
 ---
 
-<Base title="People · Echo Sierra">
-  <AppBar user={u} current="people" />
+<Base title="People · Echo Sierra" user={u}>
   <div class="app">
     <header class="page-head wrap">
       <h1>People</h1>

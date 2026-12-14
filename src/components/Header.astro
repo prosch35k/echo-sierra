@@ -1,6 +1,15 @@
 ---
 import Logo from './Logo.astro';
 import { url } from '../lib';
+import type { User } from '../server/auth';
+
+interface Props {
+  user?: User | null;
+}
+const { user } = Astro.props;
+// On server pages we know who's logged in; on prebuilt pages (user === undefined) the script below asks.
+const known = user !== undefined;
+const ROLE = { student: 'Student', mentor: 'Mentor', staff: 'Training staff' } as const;
 
 const nav = [
   { href: 'simulator', label: 'Simulator' },
@@ -12,7 +21,7 @@ const nav = [
 const home = url('');
 ---
 
-<header class="site-header">
+<header class="site-header" data-auth={known ? (user ? 'in' : 'out') : 'unknown'} data-staff={user?.role === 'staff' ? '1' : undefined}>
   <div class="wrap bar">
     <a class="home" href={home} aria-label="Echo Sierra, home"><Logo /></a>
 
@@ -25,7 +34,25 @@ const home = url('');
     <div class="actions">
       <span class="vatsca">A VATSIM Scandinavia project</span>
       <a class="dash-link" href={url('learn/')}>Courses</a>
-      <a class="btn btn-primary btn-small" href={url('get-started/')}>Get Started</a>
+      <a class="btn btn-primary btn-small getstarted" href={url('get-started/')}>Get Started</a>
+      <details class="me">
+        <summary aria-label="Your account" title="Your account">
+          <span class="avatar">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8" /><path d="M4.5 20c1.2-3.6 4.1-5.5 7.5-5.5s6.3 1.9 7.5 5.5" /></svg>
+          </span>
+        </summary>
+        <div class="me-menu">
+          <div class="me-who">
+            <b data-me-name>{user?.name}</b>
+            <span class="data small muted" data-me-sub>{user ? `${user.cid} · ${ROLE[user.role]}${user.role === 'student' && user.training ? ` · ${user.training}` : ''}` : ''}</span>
+          </div>
+          <a href="/account/">Personal details</a>
+          <a href="/learn/">Courses</a>
+          <a href="/admin/courses/" class="staff-only">Edit courses</a>
+          <a href="/admin/people/" class="staff-only">People</a>
+          <form method="post" action="/auth/logout"><button type="submit">Log out</button></form>
+        </div>
+      </details>
       <details class="menu">
         <summary aria-label="Menu">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16M4 16h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
@@ -33,6 +60,7 @@ const home = url('');
         <ul>
           {nav.map((n) => <li><a href={`${home}#${n.href}`}>{n.label}</a></li>)}
           <li><a href={url('learn/')}>Courses</a></li>
+          <li class="in-only"><a href="/account/">Personal details</a></li>
         </ul>
       </details>
     </div>
@@ -40,6 +68,28 @@ const home = url('');
 </header>
 
 <script>
+  // Prebuilt pages don't know who's logged in: ask, then show the account menu instead of Get Started.
+  const header = document.querySelector<HTMLElement>('.site-header');
+  if (header?.dataset.auth === 'unknown') {
+    fetch('/api/me', { credentials: 'same-origin' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((u) => {
+        if (!u) return (header.dataset.auth = 'out');
+        const role = { student: 'Student', mentor: 'Mentor', staff: 'Training staff' }[u.role as string] ?? '';
+        header.querySelector('[data-me-name]')!.textContent = u.name;
+        header.querySelector('[data-me-sub]')!.textContent = `${u.cid} · ${role}${u.role === 'student' && u.training ? ` · ${u.training}` : ''}`;
+        if (u.role === 'staff') header.dataset.staff = '1';
+        header.dataset.auth = 'in';
+      })
+      .catch(() => (header.dataset.auth = 'out'));
+  }
+  // Close the account menu when clicking elsewhere.
+  document.addEventListener('click', (e) => {
+    document.querySelectorAll<HTMLDetailsElement>('details.me[open]').forEach((d) => {
+      if (!d.contains(e.target as Node)) d.open = false;
+    });
+  });
+
   // Close the mobile menu after picking a link.
   document.querySelectorAll<HTMLDetailsElement>('.menu').forEach((menu) => {
     menu.addEventListener('click', (e) => {
@@ -49,6 +99,102 @@ const home = url('');
 </script>
 
 <style>
+  /* Logged in: account menu instead of Get Started */
+  .me {
+    position: relative;
+    display: none;
+  }
+  .site-header[data-auth='in'] .me {
+    display: block;
+  }
+  .site-header[data-auth='in'] .getstarted,
+  .site-header[data-auth='unknown'] .getstarted {
+    display: none;
+  }
+  .in-only {
+    display: none;
+  }
+  .site-header[data-auth='in'] .in-only {
+    display: list-item;
+  }
+  .me summary {
+    list-style: none;
+    cursor: pointer;
+  }
+  .me summary::-webkit-details-marker {
+    display: none;
+  }
+  .avatar {
+    display: grid;
+    place-items: center;
+    width: 2.3rem;
+    height: 2.3rem;
+    border-radius: 50%;
+    background: var(--ink);
+    color: var(--paper);
+    font: 600 0.8rem var(--font-display);
+    letter-spacing: 0.02em;
+    transition: background 0.15s;
+  }
+  .me summary:hover .avatar,
+  .me[open] .avatar {
+    background: var(--magenta);
+  }
+  .me summary:focus-visible {
+    outline: 2px solid var(--magenta);
+    outline-offset: 3px;
+    border-radius: 50%;
+  }
+  .me-menu {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 0.6rem);
+    min-width: 15rem;
+    background: #fff;
+    border: 1px solid var(--rule-strong);
+    border-radius: 4px;
+    box-shadow: 0 18px 40px -18px rgb(12 33 52 / 0.45);
+    padding: 0.4rem;
+    display: grid;
+    z-index: 60;
+  }
+  .me-who {
+    display: grid;
+    gap: 0.1rem;
+    padding: 0.6rem 0.7rem 0.7rem;
+    border-bottom: 1px solid var(--rule);
+    margin-bottom: 0.3rem;
+  }
+  .me-menu a,
+  .me-menu button {
+    display: block;
+    width: 100%;
+    text-align: left;
+    font: 500 0.92rem var(--font-body);
+    color: var(--ink);
+    text-decoration: none;
+    background: none;
+    border: 0;
+    padding: 0.5rem 0.7rem;
+    border-radius: 3px;
+    cursor: pointer;
+  }
+  .me-menu a:hover,
+  .me-menu button:hover {
+    background: var(--paper);
+    color: var(--magenta);
+  }
+  .me-menu form {
+    border-top: 1px solid var(--rule);
+    margin-top: 0.3rem;
+    padding-top: 0.3rem;
+  }
+  .staff-only {
+    display: none !important;
+  }
+  .site-header[data-staff='1'] .staff-only {
+    display: block !important;
+  }
   .dash-link {
     font-family: var(--font-display);
     font-weight: 600;

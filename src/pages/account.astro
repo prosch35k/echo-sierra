@@ -1,0 +1,159 @@
+---
+import Base from '../layouts/Base.astro';
+import '../styles/app.css';
+import { db } from '../server/db';
+import { ROLE_LABEL } from '../server/auth';
+import { coursesFor } from '../server/courses';
+export const prerender = false;
+
+const u = Astro.locals.user;
+if (!u) return Astro.redirect('/login/?next=/account/');
+const me = await db().prepare('SELECT created_at, last_seen FROM users WHERE cid = ?').bind(u.cid).first<{ created_at: number; last_seen: number }>();
+const { results: bookings } = await db()
+  .prepare(
+    `SELECT s.start_at, s.end_at, s.place, coalesce(m.name, 'CID ' || s.mentor) AS mentor, l.slug AS lesson_slug, l.title AS lesson, c.slug AS course_slug
+     FROM booking_signups b JOIN booking_sessions s ON s.id = b.session_id
+     JOIN lessons l ON l.id = s.lesson_id JOIN courses c ON c.id = l.course_id LEFT JOIN users m ON m.cid = s.mentor
+     WHERE b.cid = ? AND s.end_at > unixepoch() ORDER BY s.start_at`,
+  )
+  .bind(u.cid)
+  .all<{ start_at: number; end_at: number; place: string; mentor: string; lesson_slug: string; lesson: string; course_slug: string }>();
+const courses = (await coursesFor(u)).filter((c) => c.lessons > 0);
+
+const M = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+const W = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+const date = (t: number) => {
+  const d = new Date(t * 1000);
+  return `${String(d.getUTCDate()).padStart(2, '0')} ${M[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+};
+const day = (t: number) => `${W[new Date(t * 1000).getUTCDay()]} ${date(t)}`;
+const hm = (t: number) => new Date(t * 1000).toISOString().slice(11, 16).replace(':', '');
+---
+
+<Base title="Personal details · Echo Sierra" user={u}>
+  <div class="app">
+    <header class="page-head wrap">
+      <h1>Personal details</h1>
+    </header>
+    <section class="section wrap acc">
+      <div class="panel">
+        <h2 class="h">You</h2>
+        <dl>
+          <dt>Name</dt><dd>{u.name}</dd>
+          <dt>VATSIM CID</dt><dd class="data">{u.cid}</dd>
+          <dt>Rating</dt><dd class="data">{u.rating || '–'}</dd>
+          <dt>Role</dt><dd>{ROLE_LABEL[u.role]}</dd>
+          {u.role === 'student' && (<><dt>Training</dt><dd>{u.training ?? 'Not set yet'}</dd></>)}
+          <dt>Member since</dt><dd class="data">{me ? date(me.created_at) : ''}</dd>
+        </dl>
+        <p class="small muted">
+          Name and rating come from VATSIM and update each time you log in. Your role and training are set by training staff.
+        </p>
+      </div>
+
+      <div class="panel">
+        <h2 class="h">Your booked sessions</h2>
+        {
+          bookings.length ? (
+            <ul class="bk">
+              {bookings.map((b) => (
+                <li>
+                  <b>{day(b.start_at)}</b> <span class="data">{hm(b.start_at)}–{hm(b.end_at)}Z</span>
+                  <span class="muted small">
+                    {b.place} · {b.mentor} · <a href={`/learn/${b.course_slug}/${b.lesson_slug}/`}>{b.lesson}</a>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p class="small muted">No upcoming sessions.</p>
+          )
+        }
+      </div>
+
+      <div class="panel">
+        <h2 class="h">Your progress</h2>
+        {
+          courses.length ? (
+            <ul class="pr">
+              {courses.map((c) => (
+                <li>
+                  <a href={`/learn/${c.slug}/`}>{c.title}</a>
+                  <span class="bar"><i style={`width:${Math.round((c.done / c.lessons) * 100)}%`} /></span>
+                  <span class="data small muted">{c.done} / {c.lessons}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p class="small muted">No courses yet.</p>
+          )
+        }
+      </div>
+    </section>
+  </div>
+</Base>
+
+<style>
+  .acc {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+    gap: 1rem;
+    align-items: start;
+  }
+  .panel {
+    display: grid;
+    gap: 0.8rem;
+  }
+  .h {
+    font-size: var(--step-1);
+  }
+  dl {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.5rem 1.2rem;
+    margin: 0;
+  }
+  dt {
+    color: var(--ink-3);
+    font-size: var(--step--1);
+  }
+  dd {
+    margin: 0;
+    font-weight: 500;
+  }
+  .bk,
+  .pr {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .bk li {
+    display: grid;
+    gap: 0.15rem;
+    padding: 0.6rem 0;
+    border-top: 1px solid var(--rule);
+  }
+  .pr li {
+    display: grid;
+    grid-template-columns: 1fr 6rem auto;
+    gap: 0.8rem;
+    align-items: center;
+    padding: 0.55rem 0;
+    border-top: 1px solid var(--rule);
+  }
+  .pr a {
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .bar {
+    height: 4px;
+    background: var(--paper-2);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .bar i {
+    display: block;
+    height: 100%;
+    background: var(--magenta);
+  }
+</style>
