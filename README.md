@@ -34,7 +34,7 @@ The site needs a small server for logins and the database, so it runs on Cloudfl
 7. **Real VATSIM login.** VATSCA's director registers a client on `https://auth.vatsim.net` (or adds one to VATSCA's existing organisation). Swap in its id and secret and set `VATSIM_AUTH_URL` to `https://auth.vatsim.net`. Run the workflow again.
 8. **Your own domain (later).** Add it to the Worker in the Cloudflare dashboard and update the VATSIM redirect URL.
 
-**Temporary test login on the real site.** Until the VATSIM client exists, add a GitHub secret `TEST_LOGIN_KEY` with a long password (at least 16 characters) and run the deploy again. The login page then shows a **Test login** that asks for that key and lets you log in as made-up staff, mentors and students. Delete the secret and redeploy to switch it off; do that before real students use the site.
+**Temporary test login on the real site.** Until the VATSIM client exists, add a GitHub secret `TEST_LOGIN_KEY` with a long password (at least 6 characters) and run the deploy again. The login page then shows a **Test login** that asks for that key and lets you log in as made-up staff, mentors and students. Delete the secret and redeploy to switch it off; do that before real students use the site.
 
 The database sets itself up on the first visit after each deploy; there are no database commands to run. Backups: Cloudflare's D1 "Time Travel" can restore the database to an earlier point (7 days on the free plan, 30 on the paid plan).
 

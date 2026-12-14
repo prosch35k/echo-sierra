@@ -90,6 +90,14 @@ const MIGRATIONS: string[] = [
     created_at INTEGER NOT NULL
   );
   `,
+  // 2: wrong test-login keys, to slow down guessing
+  `
+  CREATE TABLE login_failures (
+    ip TEXT NOT NULL,
+    at INTEGER NOT NULL
+  );
+  CREATE INDEX login_failures_ip ON login_failures(ip, at);
+  `,
 ];
 
 let ready: Promise<void> | null = null;
