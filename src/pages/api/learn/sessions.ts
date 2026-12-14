@@ -3,6 +3,7 @@ import { db, now } from '../../../server/db';
 import { canRead, canSeeAll, type User } from '../../../server/auth';
 import { parseBlocks } from '../../../server/blocks';
 import { body, handle, json, need } from '../../../server/http';
+import { notify, when } from '../../../server/notify';
 export const prerender = false;
 
 /**
@@ -89,12 +90,18 @@ export const POST: APIRoute = ({ request, locals }) =>
     const t = now();
     const session = async () => {
       const s = await d
-        .prepare('SELECT * FROM booking_sessions WHERE id = ? AND lesson_id = ? AND block_id = ?')
+        .prepare(
+          `SELECT s.*, l.title AS lesson_title, l.slug AS lesson_slug, c.slug AS course_slug FROM booking_sessions s
+           JOIN lessons l ON l.id = s.lesson_id JOIN courses c ON c.id = l.course_id WHERE s.id = ? AND s.lesson_id = ? AND s.block_id = ?`,
+        )
         .bind(Number(b.session), lesson, block)
-        .first<{ id: number; mentor: number; start_at: number; end_at: number; seats: number }>();
+        .first<{ id: number; mentor: number; start_at: number; end_at: number; seats: number; place: string; lesson_title: string; lesson_slug: string; course_slug: string }>();
       if (!s) throw new Error('That session no longer exists. Reload the page.');
       return s;
     };
+    type S = Awaited<ReturnType<typeof session>>;
+    const link = (s: S) => `/learn/${s.course_slug}/${s.lesson_slug}/`;
+    const what = (s: S) => `${s.lesson_title}, ${when(s.start_at, s.end_at)} (${s.place})`;
 
     switch (b.action) {
       case 'add': {
@@ -116,13 +123,19 @@ export const POST: APIRoute = ({ request, locals }) =>
       case 'delete': {
         const s = await session();
         if (!(u.role === 'staff' || s.mentor === u.cid)) throw Object.assign(new Error('Only the mentor who added it, or training staff, can remove this session.'), { status: 403 });
+        const { results: booked } = await d.prepare('SELECT cid FROM booking_signups WHERE session_id = ?').bind(s.id).all<{ cid: number }>();
         await d.prepare('DELETE FROM booking_sessions WHERE id = ?').bind(s.id).run();
+        await notify([
+          ...booked.map((x) => ({ cid: x.cid, text: `Your session was cancelled by ${u.name}: ${what(s)}. Book another time in the lesson.`, link: link(s) })),
+          ...(s.mentor !== u.cid ? [{ cid: s.mentor, text: `${u.name} removed your session: ${what(s)}.`, link: link(s) }] : []),
+        ]);
         break;
       }
       case 'remove': {
         const s = await session();
         if (!(u.role === 'staff' || s.mentor === u.cid)) throw Object.assign(new Error('Only the session’s mentor or training staff can do that.'), { status: 403 });
-        await d.prepare('DELETE FROM booking_signups WHERE session_id = ? AND cid = ?').bind(s.id, Number(b.cid)).run();
+        const r = await d.prepare('DELETE FROM booking_signups WHERE session_id = ? AND cid = ?').bind(s.id, Number(b.cid)).run();
+        if (r.meta.changes) await notify([{ cid: Number(b.cid), text: `${u.name} took you off the session ${what(s)}. Contact your mentor if this is a surprise.`, link: link(s) }]);
         break;
       }
       case 'signup': {
@@ -139,6 +152,12 @@ export const POST: APIRoute = ({ request, locals }) =>
         if (!r.meta.changes) {
           const mine = await d.prepare('SELECT 1 FROM booking_signups WHERE session_id = ? AND cid = ?').bind(s.id, u.cid).first();
           if (!mine) throw new Error('Sorry, this session just filled up.');
+        } else {
+          const left = s.seats - ((await d.prepare('SELECT count(*) n FROM booking_signups WHERE session_id = ?').bind(s.id).first<{ n: number }>())?.n ?? 0);
+          await notify([
+            { cid: s.mentor, text: `${u.name}${u.training ? ` (${u.training})` : ''} signed up for your session ${what(s)}. ${left > 0 ? `${left} place${left === 1 ? '' : 's'} left.` : 'It is now full.'}`, link: link(s) },
+            { cid: u.cid, text: `You're booked: ${what(s)}.`, link: link(s) },
+          ]);
         }
         break;
       }
@@ -146,7 +165,8 @@ export const POST: APIRoute = ({ request, locals }) =>
         const s = await session();
         // Students can't drop out at the last minute: within 24 hours they have to contact the mentor.
         if (s.start_at - t < 24 * 3600 && !canSeeAll(u)) throw new Error('Less than 24 hours to go: you can no longer cancel here. Contact your mentor.');
-        await d.prepare('DELETE FROM booking_signups WHERE session_id = ? AND cid = ?').bind(s.id, u.cid).run();
+        const r = await d.prepare('DELETE FROM booking_signups WHERE session_id = ? AND cid = ?').bind(s.id, u.cid).run();
+        if (r.meta.changes) await notify([{ cid: s.mentor, text: `${u.name} cancelled their place on your session ${what(s)}.`, link: link(s) }]);
         break;
       }
       default:

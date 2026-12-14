@@ -132,6 +132,18 @@ const MIGRATIONS: string[] = [
     PRIMARY KEY (session_id, cid)
   )
   `,
+  // 5: notifications (bell in the header)
+  `
+  CREATE TABLE notifications (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    cid INTEGER NOT NULL REFERENCES users(cid) ON DELETE CASCADE,
+    text TEXT NOT NULL,
+    link TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL,
+    read_at INTEGER
+  );
+  CREATE INDEX notifications_user ON notifications(cid, created_at)
+  `,
 ];
 
 let ready: Promise<void> | null = null;

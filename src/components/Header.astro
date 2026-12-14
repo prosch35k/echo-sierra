@@ -32,12 +32,23 @@ const home = url('');
     </nav>
 
     <div class="actions">
-      <span class="vatsca">A VATSIM Scandinavia project</span>
       <a class="dash-link" href={url('learn/')}>Courses</a>
       <a class="btn btn-primary btn-small getstarted" href={url('get-started/')}>Get Started</a>
+      <details class="me bell">
+        <summary aria-label="Notifications" title="Notifications">
+          <span class="ico">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z" /><path d="M10 20.5a2.2 2.2 0 0 0 4 0" /></svg>
+            <span class="badge" data-badge hidden></span>
+          </span>
+        </summary>
+        <div class="me-menu notes">
+          <p class="notes-h">Notifications</p>
+          <div data-notes><p class="small muted pad">Loading…</p></div>
+        </div>
+      </details>
       <details class="me">
         <summary aria-label="Your account" title="Your account">
-          <span class="avatar">
+          <span class="ico">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8" /><path d="M4.5 20c1.2-3.6 4.1-5.5 7.5-5.5s6.3 1.9 7.5 5.5" /></svg>
           </span>
         </summary>
@@ -83,6 +94,54 @@ const home = url('');
       })
       .catch(() => (header.dataset.auth = 'out'));
   }
+  // Notifications: unread count on load (and every two minutes), the list when the bell is opened.
+  const bell = document.querySelector<HTMLDetailsElement>('details.bell');
+  const badge = document.querySelector<HTMLElement>('[data-badge]');
+  const setBadge = (n: number) => {
+    if (!badge) return;
+    badge.hidden = !n;
+    badge.textContent = n > 9 ? '9+' : String(n);
+  };
+  const ago = (t: number) => {
+    const s = Date.now() / 1000 - t;
+    if (s < 60) return 'just now';
+    if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+    if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+    const d = new Date(t * 1000);
+    return `${String(d.getUTCDate()).padStart(2, '0')} ${['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'][d.getUTCMonth()]}`;
+  };
+  const escH = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+  const poll = () =>
+    header?.dataset.auth === 'in' &&
+    fetch('/api/notifications?count=1')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d && setBadge(d.unread))
+      .catch(() => {});
+  new MutationObserver(() => poll()).observe(header!, { attributes: true, attributeFilter: ['data-auth'] });
+  poll();
+  setInterval(() => document.visibilityState === 'visible' && poll(), 120000);
+  bell?.addEventListener('toggle', async () => {
+    if (!bell.open) return;
+    const box = bell.querySelector<HTMLElement>('[data-notes]')!;
+    try {
+      const d = await (await fetch('/api/notifications')).json();
+      box.innerHTML = d.items.length
+        ? `<ul>${d.items
+            .map(
+              (n: any) =>
+                `<li class="${n.read ? '' : 'new'}">${n.link ? `<a href="${escH(n.link)}">` : '<div>'}<span>${escH(n.text)}</span><span class="when">${ago(n.created_at)}</span>${n.link ? '</a>' : '</div>'}</li>`,
+            )
+            .join('')}</ul>`
+        : '<p class="small muted pad">Nothing yet. You will be told here when something changes with a booking.</p>';
+      if (d.unread) {
+        await fetch('/api/notifications', { method: 'POST' });
+        setBadge(0);
+      }
+    } catch {
+      box.innerHTML = '<p class="small muted pad">Could not load notifications.</p>';
+    }
+  });
+
   // Close the account menu when clicking elsewhere.
   document.addEventListener('click', (e) => {
     document.querySelectorAll<HTMLDetailsElement>('details.me[open]').forEach((d) => {
@@ -103,6 +162,7 @@ const home = url('');
   .me {
     position: relative;
     display: none;
+    margin-left: -0.6rem;
   }
   .site-header[data-auth='in'] .me {
     display: block;
@@ -124,26 +184,85 @@ const home = url('');
   .me summary::-webkit-details-marker {
     display: none;
   }
-  .avatar {
+  .ico {
+    position: relative;
     display: grid;
     place-items: center;
-    width: 2.3rem;
-    height: 2.3rem;
-    border-radius: 50%;
-    background: var(--ink);
-    color: var(--paper);
-    font: 600 0.8rem var(--font-display);
-    letter-spacing: 0.02em;
-    transition: background 0.15s;
+    width: 2.2rem;
+    height: 2.2rem;
+    color: var(--ink);
+    transition: color 0.15s;
   }
-  .me summary:hover .avatar,
-  .me[open] .avatar {
+  .ico svg {
+    width: 22px;
+    height: 22px;
+  }
+  .me summary:hover .ico,
+  .me[open] .ico {
+    color: var(--magenta);
+  }
+  .badge {
+    position: absolute;
+    top: 0.1rem;
+    right: 0.05rem;
+    min-width: 1.05rem;
+    height: 1.05rem;
+    padding: 0 0.25rem;
+    border-radius: 999px;
     background: var(--magenta);
+    color: #fff;
+    font: 700 0.62rem/1.05rem var(--font-body);
+    text-align: center;
+  }
+  .badge[hidden] {
+    display: none;
+  }
+  .me-menu.notes {
+    width: min(23rem, calc(100vw - 2rem));
+    padding: 0;
+  }
+  .notes-h {
+    font: 600 0.95rem var(--font-display);
+    padding: 0.8rem 1rem 0.6rem;
+    border-bottom: 1px solid var(--rule);
+  }
+  .notes :global(ul) {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-height: 24rem;
+    overflow: auto;
+  }
+  .notes :global(li > a),
+  .notes :global(li > div) {
+    display: grid;
+    gap: 0.2rem;
+    padding: 0.7rem 1rem !important;
+    border-bottom: 1px solid var(--rule);
+    font-size: 0.86rem !important;
+    line-height: 1.45;
+    border-radius: 0 !important;
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .notes :global(li > a:hover) {
+    background: var(--paper);
+  }
+  .notes :global(li.new > a),
+  .notes :global(li.new > div) {
+    background: var(--magenta-soft);
+  }
+  .notes :global(.when) {
+    font-size: 0.75rem;
+    color: var(--ink-3);
+  }
+  .notes :global(.pad) {
+    padding: 1rem;
   }
   .me summary:focus-visible {
     outline: 2px solid var(--magenta);
-    outline-offset: 3px;
-    border-radius: 50%;
+    outline-offset: 2px;
+    border-radius: 3px;
   }
   .me-menu {
     position: absolute;
@@ -255,13 +374,6 @@ const home = url('');
     align-items: center;
     gap: 1.25rem;
   }
-  .vatsca {
-    font-family: var(--font-data);
-    font-size: 0.7rem;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--ink-3);
-  }
   .btn-small {
     min-height: 2.5rem;
     padding: 0 1.05rem;
@@ -312,9 +424,6 @@ const home = url('');
   }
 
   @media (max-width: 1080px) {
-    .vatsca {
-      display: none;
-    }
   }
   @media (max-width: 860px) {
     nav {
