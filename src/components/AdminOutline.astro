@@ -37,28 +37,21 @@ const hidden = (action: string, extra: Record<string, string | number> = {}) =>
       ) : (
         <li class={`as as${depth}`} data-kind="section" data-id={it.id}>
           <div class="ash">
-            <details class="ren">
-              <summary><b class="stt">{it.title}</b></summary>
-              <form method="post" class="inline">
-                <Fragment set:html={hidden('rename-section', { section: it.id })} />
-                <input name="title" type="text" value={it.title} aria-label="Section title" required />
-                <button class="btn btn-quiet btn-small" type="submit">Rename</button>
-              </form>
-            </details>
+            <span class="ren">
+              <button class="stt" type="button" data-rename={it.id} title="Click to rename">{it.title}</button>
+            </span>
             <span class="data small muted cnt">{it.lessons} {it.lessons === 1 ? 'lesson' : 'lessons'}</span>
             <details class="add">
-              <summary class="tool" aria-label={`Add to ${it.title}`} title="Add a lesson or subsection"><Fragment set:html={ICONS.plus(18)} /></summary>
-              <div class="addbox">
-                <form method="post" class="inline">
+              <summary class="tool" aria-label={`Add to ${it.title}`} title="Add"><Fragment set:html={ICONS.plus(18)} /></summary>
+              <div class="menu" role="menu">
+                <form method="post">
                   <Fragment set:html={hidden('create-lesson', { section: it.id })} />
-                  <input name="title" type="text" placeholder="Lesson title" aria-label="Lesson title" required />
-                  <button class="btn btn-quiet btn-small" type="submit">Add lesson</button>
+                  <button type="submit" role="menuitem">New lesson</button>
                 </form>
                 {depth === 0 && (
-                  <form method="post" class="inline">
+                  <form method="post">
                     <Fragment set:html={hidden('create-section', { parent: it.id })} />
-                    <input name="title" type="text" placeholder="Subsection title" aria-label="Subsection title" required />
-                    <button class="btn btn-quiet btn-small" type="submit">Add subsection</button>
+                    <button type="submit" role="menuitem">New subsection</button>
                   </form>
                 )}
               </div>
@@ -131,13 +124,34 @@ const hidden = (action: string, extra: Record<string, string | number> = {}) =>
     flex: 1;
     min-width: 12rem;
   }
-  .ren summary {
-    cursor: pointer;
-    list-style: none;
-  }
-  .ren summary::-webkit-details-marker,
   .add summary::-webkit-details-marker {
     display: none;
+  }
+  .stt {
+    all: unset;
+    box-sizing: border-box;
+    max-width: 100%;
+    padding: 0.1rem 0.3rem;
+    margin-left: -0.3rem;
+    border-radius: 3px;
+    font-weight: 700;
+    cursor: text;
+  }
+  .stt:hover {
+    background: rgba(0, 0, 0, 0.05);
+  }
+  .stt:focus-visible {
+    outline: 2px solid var(--ink);
+  }
+  .ren input {
+    width: 100%;
+    font-family: var(--font-display);
+    font-weight: 700;
+    padding: 0.1rem 0.3rem !important;
+    margin-left: -0.3rem;
+  }
+  .as0 > .ash .ren input {
+    font-size: var(--step-1);
   }
   .stt {
     font-family: var(--font-display);
@@ -149,30 +163,46 @@ const hidden = (action: string, extra: Record<string, string | number> = {}) =>
   .cnt {
     margin-right: 0.3rem;
   }
+  .add {
+    position: relative;
+  }
   .add summary {
     list-style: none;
   }
-  .add[open] {
-    flex-basis: 100%;
-    order: 9;
-  }
   .add[open] summary {
-    display: none;
+    background: rgba(0, 0, 0, 0.08);
   }
-  .addbox {
-    display: grid;
-    gap: 0.4rem;
+  .menu {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 4px);
+    z-index: 10;
+    min-width: 11rem;
+    padding: 0.3rem;
+    background: #fff;
+    border: 1px solid var(--rule-strong);
+    border-radius: 4px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
   }
-  .inline {
-    display: flex;
-    gap: 0.4rem;
-    margin-top: 0.4rem;
+  .menu button {
+    all: unset;
+    box-sizing: border-box;
+    display: block;
+    width: 100%;
+    padding: 0.45rem 0.6rem;
+    border-radius: 3px;
+    font-size: 0.9rem;
+    cursor: pointer;
   }
-  .inline input {
-    min-width: 12rem;
+  .menu button:hover,
+  .menu button:focus-visible {
+    background: var(--paper, #f1f3f6);
   }
   .rm {
     display: inline;
+  }
+  .ren {
+    min-width: 0;
   }
   .tool,
   .grip {
@@ -210,6 +240,8 @@ const hidden = (action: string, extra: Record<string, string | number> = {}) =>
   }
   .edited {
     white-space: nowrap;
+    color: #9aa1ad;
+    font-size: 0.8rem;
   }
   .dot {
     position: relative;
@@ -270,12 +302,6 @@ const hidden = (action: string, extra: Record<string, string | number> = {}) =>
       flex-wrap: nowrap;
       gap: 0.2rem;
     }
-    .add[open] ~ * {
-      display: none;
-    }
-    .ash:has(.add[open]) {
-      flex-wrap: wrap;
-    }
     .ren {
       min-width: 0;
     }
@@ -290,13 +316,6 @@ const hidden = (action: string, extra: Record<string, string | number> = {}) =>
     .d2 {
       margin-left: 0.4rem;
       padding-left: 0.6rem;
-    }
-    .inline {
-      flex-wrap: wrap;
-    }
-    .inline input {
-      min-width: 0;
-      flex: 1;
     }
   }
 </style>

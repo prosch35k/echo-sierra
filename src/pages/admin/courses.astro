@@ -77,7 +77,7 @@ if (Astro.request.method === 'POST') {
       x === null || Boolean(await d.prepare(`SELECT 1 FROM ${table} WHERE id = ? AND course_id = ?`).bind(x, id).first());
     if (!(await own('sections', sec)) || !(await own('sections', parent))) err = 'That section is not in this course.';
     else if (action === 'create-lesson') {
-      const title = String(f.get('title') ?? '').trim() || 'Untitled lesson';
+      const title = String(f.get('title') ?? '').trim() || 'New lesson';
       const slug = await freeSlug('lessons', slugify(title), id);
       const r = await d
         .prepare(`INSERT INTO lessons (course_id, section_id, slug, title, position, blocks, updated_by, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`)
@@ -85,12 +85,13 @@ if (Astro.request.method === 'POST') {
         .first<{ id: number }>();
       return Astro.redirect(`/admin/lessons/${r!.id}/`);
     } else if (action === 'create-section') {
-      const title = String(f.get('title') ?? '').trim();
-      if (!title) err = 'Give the section a title.';
-      else {
-        await d.prepare('INSERT INTO sections (course_id, parent_id, title, position) VALUES (?, ?, ?, ?)').bind(id, parent, title.slice(0, 200), await nextPos(parent)).run();
-        return Astro.redirect(`/admin/courses/?c=${id}`);
-      }
+      const title = String(f.get('title') ?? '').trim() || (parent ? 'New subsection' : 'New section');
+      const r = await d
+        .prepare('INSERT INTO sections (course_id, parent_id, title, position) VALUES (?, ?, ?, ?) RETURNING id')
+        .bind(id, parent, title.slice(0, 200), await nextPos(parent))
+        .first<{ id: number }>();
+      // Open the new section's name for editing straight away.
+      return Astro.redirect(`/admin/courses/?c=${id}&rename=${r!.id}`);
     } else if (action === 'rename-section') {
       const title = String(f.get('title') ?? '').trim();
       if (title) await d.prepare('UPDATE sections SET title = ? WHERE id = ? AND course_id = ?').bind(title.slice(0, 200), sec, id).run();
@@ -280,7 +281,7 @@ const lessons = ol?.lessons ?? [];
                   <form method="post" class="newlesson">
                     <input type="hidden" name="action" value="create-section" />
                     <input type="hidden" name="id" value={course.id} />
-                    <input name="title" type="text" placeholder="New section title" aria-label="New section title" required />
+                    <input name="title" type="text" placeholder="New section title" aria-label="New section title" />
                     <button class="btn btn-quiet btn-small" type="submit">+ Section</button>
                   </form>
                   <form method="post" class="newlesson">
@@ -355,6 +356,55 @@ const lessons = ol?.lessons ?? [];
         root.classList.remove('ao-saving');
       }
     };
+    // Click a section's name to rename it; Enter or leaving the box saves, Escape cancels.
+    const rename = (btn: HTMLButtonElement) => {
+      const box = document.createElement('input');
+      const was = btn.textContent ?? '';
+      box.value = was;
+      box.maxLength = 200;
+      box.setAttribute('aria-label', 'Section name');
+      btn.replaceWith(box);
+      box.focus();
+      box.select();
+      let done = false;
+      const finish = async (keep: boolean) => {
+        if (done) return;
+        done = true;
+        const t = box.value.trim();
+        if (keep && t && t !== was) btn.textContent = t;
+        box.replaceWith(btn);
+        if (!keep || !t || t === was) return;
+        const fd = new FormData();
+        fd.set('action', 'rename-section');
+        fd.set('id', courseId);
+        fd.set('section', btn.dataset.rename!);
+        fd.set('title', t);
+        const r = await fetch(location.pathname + location.search.replace(/[?&]rename=\d+/, ''), { method: 'POST', body: fd }).catch(() => null);
+        if (note) note.textContent = r?.ok ? 'Name saved.' : 'Could not save the name.';
+        if (!r?.ok) btn.textContent = was;
+      };
+      box.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+        if (e.key === 'Escape') finish(false);
+      });
+      box.addEventListener('blur', () => finish(true));
+    };
+    root.addEventListener('click', (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-rename]');
+      if (btn) rename(btn);
+    });
+    const fresh = new URLSearchParams(location.search).get('rename');
+    if (fresh) {
+      const b = root.querySelector<HTMLButtonElement>(`button[data-rename="${CSS.escape(fresh)}"]`);
+      if (b) { b.scrollIntoView({ block: 'center' }); rename(b); }
+      history.replaceState(null, '', location.pathname + location.search.replace(/[?&]rename=\d+/, ''));
+    }
+    // Close an open + menu when clicking elsewhere or pressing Escape.
+    const closeMenus = (except?: Element | null) =>
+      root.querySelectorAll<HTMLDetailsElement>('details.add[open]').forEach((d) => d !== except && (d.open = false));
+    document.addEventListener('click', (e) => closeMenus((e.target as HTMLElement).closest('details.add')));
+    document.addEventListener('keydown', (e) => e.key === 'Escape' && closeMenus());
+
     lists().forEach((ol) =>
       Sortable.create(ol, {
         group: 'outline',
