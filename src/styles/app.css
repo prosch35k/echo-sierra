@@ -20,7 +20,7 @@
   color: var(--magenta);
 }
 .linkish.danger {
-  color: #a32019;
+  color: var(--bad-ink);
 }
 
 .page-head {
@@ -56,7 +56,7 @@
 }
 
 .panel {
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--rule);
   border-radius: 3px;
   padding: 1.3rem 1.4rem;
@@ -76,13 +76,13 @@
   font-size: var(--step--1);
 }
 .notice.error {
-  border-color: #e3a29b;
-  background: #fbe9e7;
+  border-color: var(--bad-line);
+  background: var(--bad-bg);
   color: #7a1a14;
 }
 .notice.ok {
   border-color: #a9d3b8;
-  background: #e6f3ea;
+  background: var(--ok-bg);
   color: #1f5a37;
 }
 
@@ -108,7 +108,7 @@
   font-weight: 400;
   font-size: 0.95rem;
   color: var(--ink);
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--rule-strong);
   border-radius: 3px;
   padding: 0.45rem 0.6rem;
@@ -250,7 +250,7 @@
   grid-template-columns: auto 1fr;
   gap: 0.75rem;
   align-items: start;
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--rule);
   border-radius: 4px;
   padding: 0.95rem 1.15rem;
@@ -276,7 +276,7 @@
   height: auto;
   border: 1px solid var(--rule);
   border-radius: 3px;
-  background: #fff;
+  background: var(--surface);
 }
 figcaption {
   margin-top: 0.5rem;
@@ -337,7 +337,7 @@ figcaption {
 /* Quiz */
 .b-quiz {
   max-width: 52rem;
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--rule);
   border-radius: 4px;
   padding: 1.4rem 1.5rem;
@@ -385,12 +385,12 @@ figcaption {
   accent-color: var(--magenta);
 }
 .quiz-opt.right {
-  background: #e6f3ea;
-  border-color: #8cc4a2;
+  background: var(--ok-bg);
+  border-color: var(--ok-line);
 }
 .quiz-opt.wrong {
-  background: #fbe9e7;
-  border-color: #e3a29b;
+  background: var(--bad-bg);
+  border-color: var(--bad-line);
 }
 .quiz-explain {
   margin-top: 0.5rem;
@@ -458,7 +458,7 @@ figcaption {
   font: inherit;
   border: 1px solid var(--rule-strong);
   border-radius: 3px;
-  background: #fff;
+  background: var(--surface);
   color: var(--ink);
 }
 .tq-line input {
@@ -477,7 +477,7 @@ figcaption {
 .tq-right {
   margin-top: 0.4rem;
   font-size: var(--step--1);
-  color: #1f6b3f;
+  color: var(--ok-ink);
 }
 .tq-v {
   display: inline-flex;
@@ -487,13 +487,13 @@ figcaption {
   white-space: nowrap;
 }
 .tq-v.ok {
-  color: #1f6b3f;
+  color: var(--ok-ink);
 }
 .tq-v.part {
-  color: #8a5a00;
+  color: var(--warn-ink);
 }
 .tq-v.no {
-  color: #a32019;
+  color: var(--bad-ink);
 }
 .tq-v.wait {
   color: var(--ink-3);
@@ -523,13 +523,13 @@ figcaption {
 }
 .tq-mrow.right,
 .tq-oi.right {
-  background: #e6f3ea;
-  border-color: #8cc4a2;
+  background: var(--ok-bg);
+  border-color: var(--ok-line);
 }
 .tq-mrow.wrong,
 .tq-oi.wrong {
-  background: #fbe9e7;
-  border-color: #e3a29b;
+  background: var(--bad-bg);
+  border-color: var(--bad-line);
 }
 /* ordering */
 .tq-order {
@@ -544,7 +544,7 @@ figcaption {
   align-items: center;
   gap: 0.5rem;
   padding: 0.45rem 0.5rem;
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--rule-strong);
   border-radius: 3px;
 }
@@ -568,7 +568,7 @@ figcaption {
   height: 1.9rem;
   border: 1px solid var(--rule);
   border-radius: 3px;
-  background: #fff;
+  background: var(--surface);
   color: var(--ink);
   cursor: pointer;
 }
@@ -593,17 +593,17 @@ figcaption {
 }
 .tq-gap.right select,
 .tq-gap.right input {
-  border-color: #3f9a64;
-  background: #e6f3ea;
+  border-color: var(--ok-strong);
+  background: var(--ok-bg);
 }
 .tq-gap.wrong select,
 .tq-gap.wrong input {
-  border-color: #c9584c;
-  background: #fbe9e7;
+  border-color: var(--bad-line);
+  background: var(--bad-bg);
 }
 .tq-gr {
   font-size: var(--step--1);
-  color: #1f6b3f;
+  color: var(--ok-ink);
   font-weight: 600;
 }
 /* drag and drop */
@@ -624,7 +624,7 @@ figcaption {
   padding: 0.15rem 0.5rem;
   margin: 0.1rem 0.15rem;
   border: 1.5px dashed var(--rule-strong);
-  background: #fff;
+  background: var(--surface);
   vertical-align: middle;
   cursor: pointer;
 }
@@ -639,12 +639,12 @@ figcaption {
   background: var(--magenta-soft);
 }
 .tq-slot.right {
-  border-color: #3f9a64;
-  background: #e6f3ea;
+  border-color: var(--ok-strong);
+  background: var(--ok-bg);
 }
 .tq-slot.wrong {
-  border-color: #c9584c;
-  background: #fbe9e7;
+  border-color: var(--bad-line);
+  background: var(--bad-bg);
 }
 .tq-slot:disabled {
   cursor: default;
@@ -667,7 +667,7 @@ figcaption {
 .tq-chip {
   padding: 0.35rem 0.7rem;
   border: 1px solid var(--rule-strong);
-  background: #fff;
+  background: var(--surface);
   font-weight: 600;
   cursor: grab;
   touch-action: none;
@@ -694,15 +694,15 @@ figcaption {
 /* drag groups get their own tint, like Moodle's */
 .g2.tq-chip,
 .g2.tq-slot.full {
-  background: #e3eefb;
+  background: var(--info-bg);
 }
 .g3.tq-chip,
 .g3.tq-slot.full {
-  background: #fdf0d9;
+  background: var(--warn-bg);
 }
 .g4.tq-chip,
 .g4.tq-slot.full {
-  background: #e9f5e4;
+  background: var(--ok-bg);
 }
 .tq-hint {
   margin-top: 0.4rem;
@@ -729,11 +729,11 @@ figcaption {
 .tq-zone .tq-slot {
   margin: 0;
   min-width: 2.6rem;
-  background: rgba(255, 255, 255, 0.92);
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
 }
 .tq-zone .tq-gr {
   display: block;
-  background: #fff;
+  background: var(--surface);
   padding: 0 0.2rem;
 }
 /* essays */
@@ -802,7 +802,7 @@ figcaption {
   align-items: center;
   margin: 0.6rem -1.5rem 0;
   padding: 0.55rem 1.5rem;
-  background: rgba(255, 255, 255, 0.96);
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
   border-bottom: 1px solid var(--rule);
   font-size: var(--step--1);
   font-weight: 600;
@@ -815,8 +815,8 @@ figcaption {
   background: var(--paper);
 }
 .tq-timer.low {
-  background: #fbe9e7;
-  color: #a32019;
+  background: var(--bad-bg);
+  color: var(--bad-ink);
 }
 .tq-result {
   display: flex;
@@ -830,12 +830,12 @@ figcaption {
   background: var(--paper);
 }
 .tq-result.ok {
-  background: #e6f3ea;
-  border-color: #8cc4a2;
+  background: var(--ok-bg);
+  border-color: var(--ok-line);
 }
 .tq-result.no {
-  background: #fbe9e7;
-  border-color: #e3a29b;
+  background: var(--bad-bg);
+  border-color: var(--bad-line);
 }
 .tq-big {
   font-family: var(--font-display);
@@ -862,7 +862,7 @@ figcaption {
 /* Booking calendar */
 .b-book {
   max-width: 52rem;
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--rule);
   border-radius: 4px;
   padding: 1.4rem 1.5rem;
@@ -885,7 +885,7 @@ figcaption {
   border-bottom: 1px solid var(--rule);
 }
 .bk-s.mine {
-  background: #e6f3ea;
+  background: var(--ok-bg);
 }
 .bk-when {
   display: grid;
@@ -909,7 +909,7 @@ figcaption {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  color: #2f7d4f;
+  color: var(--ok-ink);
   font-weight: 600;
   font-size: var(--step--1);
   white-space: nowrap;
@@ -956,7 +956,7 @@ figcaption {
   cursor: pointer;
 }
 .bk-p .x:hover {
-  color: #a32019;
+  color: var(--bad-ink);
 }
 .bk-none {
   padding: 0.6rem 0;
@@ -1059,7 +1059,7 @@ figcaption {
 .mq-item {
   border: 1px solid var(--rule);
   border-radius: 4px;
-  background: #fff;
+  background: var(--surface);
 }
 .mq-item.open {
   border-color: var(--ink-3);
@@ -1136,12 +1136,12 @@ button.mq-sum:focus-visible {
   border: 0;
   background: none;
   border-radius: 3px;
-  color: #a32019;
+  color: var(--bad-ink);
   cursor: pointer;
   flex: none;
 }
 .mq-x:hover {
-  background: rgba(0, 0, 0, 0.06);
+  background: var(--hover);
 }
 .mq-edit {
   border-top: 1px solid var(--rule);
@@ -1196,7 +1196,7 @@ button.mq-sum:focus-visible {
 .mq-text {
   border: 1px solid var(--rule-strong);
   border-radius: 4px;
-  background: #fff;
+  background: var(--surface);
 }
 .mq-tb {
   display: flex;
@@ -1225,7 +1225,7 @@ button.mq-sum:focus-visible {
 }
 .mq-tb button:hover,
 .mq-img:hover {
-  background: rgba(0, 0, 0, 0.07);
+  background: var(--hover);
 }
 .mq-box .ProseMirror {
   min-height: 3.2em;
@@ -1252,7 +1252,7 @@ button.mq-sum:focus-visible {
   min-width: 1.5rem;
   padding: 0 0.35rem;
   background: var(--magenta);
-  color: #fff;
+  color: var(--on-strong);
   border-radius: 3px;
   font-size: 0.8rem;
   font-weight: 700;
@@ -1298,4 +1298,15 @@ button.mq-sum:focus-visible {
 .app .mq-item select {
   width: auto;
   max-width: 100%;
+}
+/* Long one-line previews must not stretch the editor wider than its block */
+.qz-ed,
+.mq-set,
+.mq-item,
+.mq-edit,
+.mq-body {
+  min-width: 0;
+}
+.mq-items {
+  grid-template-columns: minmax(0, 1fr);
 }

@@ -54,7 +54,7 @@ const visible = items.filter((i) => i.kind === 'lesson' || i.lessons > 0);
   }
   /* Each section is a box; each subsection a smaller box inside it, so it's clear what belongs where. */
   .d0 > .sec {
-    background: #fff;
+    background: var(--surface);
     border: 1px solid var(--rule);
     border-radius: 6px;
     overflow: hidden;
@@ -62,7 +62,7 @@ const visible = items.filter((i) => i.kind === 'lesson' || i.lessons > 0);
   .d1 > .sec,
   .d2 > .sec {
     margin: 0.75rem 0;
-    background: #fff;
+    background: var(--surface);
     border: 1px solid var(--rule);
     border-radius: 5px;
     overflow: hidden;
@@ -104,7 +104,7 @@ const visible = items.filter((i) => i.kind === 'lesson' || i.lessons > 0);
     padding-bottom: 0.45rem;
   }
   .sec details > summary:hover {
-    background: rgba(12, 33, 52, 0.03);
+    background: var(--hover);
   }
   .st {
     display: flex;
@@ -137,7 +137,7 @@ const visible = items.filter((i) => i.kind === 'lesson' || i.lessons > 0);
   }
   .st :global(.ic:not(:first-child)) {
     flex: none;
-    color: #2f7d4f;
+    color: var(--ok-ink);
   }
   .ls {
     display: grid;
@@ -152,7 +152,7 @@ const visible = items.filter((i) => i.kind === 'lesson' || i.lessons > 0);
   }
   /* Lessons outside any section sit in their own box too */
   .d0 > .ls {
-    background: #fff;
+    background: var(--surface);
     border: 1px solid var(--rule);
     border-radius: 6px;
     padding: 0.85rem 1.2rem;
@@ -176,30 +176,30 @@ const visible = items.filter((i) => i.kind === 'lesson' || i.lessons > 0);
   }
   .ok {
     display: inline-flex;
-    color: #2f7d4f;
+    color: var(--ok-ink);
   }
   /* Done: the lesson's line, and a whole (sub)section once every lesson in it is done */
   .ls.done {
-    background: #e6f3ea;
-    border-bottom-color: #c7e3d1;
+    background: var(--ok-bg);
+    border-bottom-color: var(--ok-line);
     border-radius: 3px;
   }
   .d0 > .sec.alldone,
   .d1 > .sec.alldone,
   .d2 > .sec.alldone {
-    background: #e6f3ea;
-    border-color: #b9dcc5;
+    background: var(--ok-bg);
+    border-color: var(--ok-line);
   }
   .alldone .ls.done {
     background: transparent;
   }
   .alldone .ls {
-    border-bottom-color: #c7e3d1;
+    border-bottom-color: var(--ok-line);
   }
   .alldone .d1 > .sec,
   .alldone .d2 > .sec {
     background: transparent;
-    border-color: #c7e3d1;
+    border-color: var(--ok-line);
   }
   @media (max-width: 600px) {
     .d1,

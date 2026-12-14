@@ -699,10 +699,10 @@ const state = {
     margin-right: 0.5rem;
   }
   :global(.status.ok) {
-    color: #2f7d4f;
+    color: var(--ok-ink);
   }
   :global(.status.err) {
-    color: #a32019;
+    color: var(--bad-ink);
   }
   .edgrid {
     display: grid;
@@ -741,10 +741,10 @@ const state = {
     font-size: var(--step-0);
   }
   :global(.st.draft) {
-    color: #8a5a00;
+    color: var(--warn-ink);
   }
   :global(.st.published) {
-    color: #2f7d4f;
+    color: var(--ok-ink);
   }
   :global(.st.changed) {
     color: var(--magenta);
@@ -778,7 +778,7 @@ const state = {
 
   /* Blocks */
   :global(.blk) {
-    background: #fff;
+    background: var(--surface);
     border: 1px solid var(--rule);
     border-radius: 4px;
   }
@@ -813,7 +813,7 @@ const state = {
     height: 1.75rem;
     padding: 0 0.5rem;
     border: 1px solid var(--rule);
-    background: #fff;
+    background: var(--surface);
     border-radius: 3px;
     cursor: pointer;
     color: var(--ink-2);
@@ -827,8 +827,8 @@ const state = {
     cursor: default;
   }
   :global(.bctl [data-del]:hover) {
-    color: #a32019 !important;
-    border-color: #a32019 !important;
+    color: var(--bad-ink) !important;
+    border-color: var(--bad-ink) !important;
   }
   :global(.bb) {
     padding: 0.9rem;
@@ -861,7 +861,7 @@ const state = {
   :global(.rte) {
     border: 1px solid var(--rule-strong);
     border-radius: 4px;
-    background: #fff;
+    background: var(--surface);
   }
   :global(.rte:focus-within) {
     border-color: var(--magenta);
@@ -876,7 +876,7 @@ const state = {
     align-items: center;
     gap: 2px;
     padding: 0.3rem 0.4rem;
-    background: #fff;
+    background: var(--surface);
     border-bottom: 1px solid var(--rule);
     border-radius: 4px 4px 0 0;
   }
@@ -949,7 +949,7 @@ const state = {
     top: calc(100% + 4px);
     left: 0;
     z-index: 30;
-    background: #fff;
+    background: var(--surface);
     border: 1px solid var(--rule-strong);
     border-radius: 4px;
     box-shadow: 0 12px 28px -12px rgb(12 33 52 / 0.4);
@@ -996,7 +996,7 @@ const state = {
     cursor: default;
   }
   :global(.poprow.danger) {
-    color: #a32019;
+    color: var(--bad-ink);
   }
   :global(.pop.list) {
     gap: 0;
@@ -1070,7 +1070,7 @@ const state = {
     border: 1px solid var(--rule-strong);
     border-radius: 3px;
     padding: 0.7rem 0.9rem;
-    background: #fff;
+    background: var(--surface);
     outline: none;
   }
   :global(.wys .ProseMirror:focus) {
@@ -1168,7 +1168,7 @@ const state = {
     cursor: pointer;
   }
   :global(.warn) {
-    color: #8a5a00 !important;
+    color: var(--warn-ink) !important;
   }
   :global(.small-frame) {
     max-width: 28rem;
@@ -1206,7 +1206,7 @@ const state = {
     align-items: center;
   }
   :global(.opts input[type='radio']) {
-    accent-color: #2f7d4f;
+    accent-color: var(--ok-ink);
     width: 1.05rem;
     height: 1.05rem;
   }
@@ -1253,7 +1253,7 @@ const state = {
     border-style: solid;
     border-color: var(--magenta);
     color: var(--magenta);
-    background: #fff;
+    background: var(--surface);
   }
   @media (max-width: 960px) {
     .edgrid {

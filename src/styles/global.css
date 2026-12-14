@@ -27,6 +27,26 @@
   --night-rule: #2b4a64;
   --night-magenta: #ff7cc3;
 
+  /* Surfaces and states (dark mode swaps these) */
+  --surface: #fff;
+  --surface-2: #fbfcfd;
+  --hover: rgb(12 33 52 / 0.06);
+  --on-strong: #fff;
+  --ink-hover: #163550;
+  --magenta-ink: #7d0f54;
+  --ok-bg: #e6f3ea;
+  --ok-line: #b9dcc5;
+  --ok-strong: #3f9a64;
+  --ok-ink: #1f6b3f;
+  --bad-bg: #fbe9e7;
+  --bad-line: #e3a29b;
+  --bad-ink: #a32019;
+  --warn-bg: #fff4dc;
+  --warn-line: #d9a441;
+  --warn-ink: #8a5a00;
+  --info-bg: #e1ecf6;
+  --info-ink: #1d4f7a;
+
   --font-display: 'Familjen Grotesk Variable', 'Familjen Grotesk', system-ui, sans-serif;
   --font-body: 'Inter Variable', 'Inter', system-ui, sans-serif;
   /* Data, codes and labels: the body face with tabular figures. No monospace. */
@@ -48,6 +68,83 @@
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 
   color-scheme: light;
+}
+
+/* Dark mode: follows the device unless the header switch picked one */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --paper: #0d1824;
+  --paper-2: #16283a;
+  --ink: #e4ecf2;
+  --ink-2: #b9c8d4;
+  --ink-3: #93a7b8;
+  --rule: #263b4f;
+  --rule-strong: #43607a;
+  --magenta: #ff6cb8;
+  --magenta-soft: #3a1a2f;
+  --magenta-ink: #ffa6d4;
+  --water: #12304a;
+  --water-line: #3d6e92;
+  --night: #070f17;
+  --night-2: #0d1a26;
+  --night-rule: #22394e;
+  --surface: #132333;
+  --surface-2: #17293b;
+  --hover: rgb(255 255 255 / 0.07);
+  --on-strong: #0d1824;
+  --ink-hover: #ffffff;
+  --ok-bg: #13321f;
+  --ok-line: #2c5d40;
+  --ok-strong: #4fb57a;
+  --ok-ink: #8fdcaf;
+  --bad-bg: #3b191b;
+  --bad-line: #7d3532;
+  --bad-ink: #ff958a;
+  --warn-bg: #352a12;
+  --warn-line: #8a6a24;
+  --warn-ink: #f2c46a;
+  --info-bg: #162f48;
+  --info-ink: #a7cff3;
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' fill='none' stroke='%23fff' stroke-opacity='.7' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --paper: #0d1824;
+    --paper-2: #16283a;
+    --ink: #e4ecf2;
+    --ink-2: #b9c8d4;
+    --ink-3: #93a7b8;
+    --rule: #263b4f;
+    --rule-strong: #43607a;
+    --magenta: #ff6cb8;
+    --magenta-soft: #3a1a2f;
+    --magenta-ink: #ffa6d4;
+    --water: #12304a;
+    --water-line: #3d6e92;
+    --night: #070f17;
+    --night-2: #0d1a26;
+    --night-rule: #22394e;
+    --surface: #132333;
+    --surface-2: #17293b;
+    --hover: rgb(255 255 255 / 0.07);
+    --on-strong: #0d1824;
+    --ink-hover: #ffffff;
+    --ok-bg: #13321f;
+    --ok-line: #2c5d40;
+    --ok-strong: #4fb57a;
+    --ok-ink: #8fdcaf;
+    --bad-bg: #3b191b;
+    --bad-line: #7d3532;
+    --bad-ink: #ff958a;
+    --warn-bg: #352a12;
+    --warn-line: #8a6a24;
+    --warn-ink: #f2c46a;
+    --info-bg: #162f48;
+    --info-ink: #a7cff3;
+    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' fill='none' stroke='%23fff' stroke-opacity='.7' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' fill='none' stroke='%23fff' stroke-opacity='.7' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  }
 }
 
 *,
@@ -83,7 +180,7 @@ body {
 
 ::selection {
   background: var(--magenta);
-  color: #fff;
+  color: var(--on-strong);
 }
 
 h1,
@@ -196,7 +293,7 @@ a:hover {
 }
 
 .btn-primary:hover {
-  background: #163550;
+  background: var(--ink-hover);
   box-shadow: 0 2px 4px rgb(12 33 52 / 0.2), 0 12px 28px -10px rgb(12 33 52 / 0.55);
 }
 

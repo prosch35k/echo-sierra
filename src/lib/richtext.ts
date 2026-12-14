@@ -19,13 +19,13 @@ export const TEXT_COLORS: { name: string; value: string }[] = [
   { name: 'Magenta', value: '#a1136c' },
   { name: 'Red', value: '#b42318' },
   { name: 'Orange', value: '#b54708' },
-  { name: 'Green', value: '#2f7d4f' },
+  { name: 'Green', value: 'var(--ok-ink)' },
   { name: 'Blue', value: '#1d5fa8' },
   { name: 'Grey', value: '#5f7487' },
 ];
 export const HIGHLIGHTS: { name: string; value: string }[] = [
-  { name: 'Yellow', value: '#fff1a8' },
-  { name: 'Pink', value: '#f7e4ef' },
+  { name: 'Yellow', value: 'var(--warn-bg)' },
+  { name: 'Pink', value: 'var(--magenta-soft)' },
   { name: 'Green', value: '#dcf1e3' },
   { name: 'Blue', value: '#dbe9f7' },
 ];

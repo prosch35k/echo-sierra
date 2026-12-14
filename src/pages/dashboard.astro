@@ -492,7 +492,7 @@ const arrow =
   textarea {
     font: inherit;
     color: var(--ink);
-    background: #fff;
+    background: var(--surface);
     border: 1px solid var(--rule-strong);
     border-radius: 3px;
     padding: 0.3rem 0.5rem;
@@ -542,7 +542,7 @@ const arrow =
     gap: 1rem;
   }
   .card {
-    background: #fff;
+    background: var(--surface);
     border: 1px solid var(--rule);
     border-radius: 3px;
     padding: 1.2rem 1.3rem;
@@ -567,7 +567,7 @@ const arrow =
     margin-bottom: 0.3rem;
   }
   .card-v :global(.pend) {
-    color: #8a5a00;
+    color: var(--warn-ink);
     font-weight: 600;
   }
   .shortcuts {
@@ -729,7 +729,7 @@ const arrow =
     display: grid;
     grid-template-columns: 3rem repeat(7, minmax(0, 1fr));
     grid-template-rows: auto calc(var(--rows) * 2.6rem);
-    background: #fff;
+    background: var(--surface);
     border: 1px solid var(--rule);
     border-radius: 3px;
     overflow: hidden;
@@ -836,8 +836,8 @@ const arrow =
   }
   .cal :global(.pending),
   .legend :global(.sw.pending) {
-    background: repeating-linear-gradient(135deg, #fff4dc 0 6px, #fde8b8 6px 12px);
-    border-color: #d9a441;
+    background: repeating-linear-gradient(135deg, var(--warn-bg) 0 6px, var(--warn-bg) 6px 12px);
+    border-color: var(--warn-line);
     color: #6b4500;
   }
   .cal :global(.booked),
@@ -932,7 +932,7 @@ const arrow =
     padding: 0;
     width: min(30rem, calc(100% - 2rem));
     /* Set explicitly: a dialog otherwise takes the browser's own (dark-mode) background. */
-    background: #fff;
+    background: var(--surface);
     color: var(--ink);
     color-scheme: light;
     box-shadow: 0 30px 60px -20px rgb(12 33 52 / 0.45);
@@ -956,7 +956,7 @@ const arrow =
     font: inherit;
     font-weight: 400;
     color: var(--ink);
-    background: #fff;
+    background: var(--surface);
     border: 1px solid var(--rule-strong);
     border-radius: 3px;
     padding: 0.4rem 0.55rem;
@@ -1004,7 +1004,7 @@ const arrow =
   #dlgBody :global(.tchip.me) {
     background: var(--magenta);
     border-color: var(--magenta);
-    color: #fff;
+    color: var(--on-strong);
   }
   #dlgBody :global(.msg),
   #dlgBody :global(.who2) {

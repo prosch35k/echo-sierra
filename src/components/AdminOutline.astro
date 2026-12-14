@@ -113,7 +113,7 @@ const hidden = (action: string, extra: Record<string, string | number> = {}) =>
     gap: 0.4rem 0.6rem;
     align-items: center;
     padding: 0.45rem 0.5rem 0.45rem 0.7rem;
-    background: #fff;
+    background: var(--surface);
     border: 1px solid var(--rule);
     border-radius: 3px;
   }
@@ -138,7 +138,7 @@ const hidden = (action: string, extra: Record<string, string | number> = {}) =>
     cursor: text;
   }
   .stt:hover {
-    background: rgba(0, 0, 0, 0.05);
+    background: var(--hover);
   }
   .stt:focus-visible {
     outline: 2px solid var(--ink);
@@ -170,7 +170,7 @@ const hidden = (action: string, extra: Record<string, string | number> = {}) =>
     list-style: none;
   }
   .add[open] summary {
-    background: rgba(0, 0, 0, 0.08);
+    background: var(--hover);
   }
   .menu {
     position: absolute;
@@ -179,7 +179,7 @@ const hidden = (action: string, extra: Record<string, string | number> = {}) =>
     z-index: 10;
     min-width: 11rem;
     padding: 0.3rem;
-    background: #fff;
+    background: var(--surface);
     border: 1px solid var(--rule-strong);
     border-radius: 4px;
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
@@ -196,7 +196,7 @@ const hidden = (action: string, extra: Record<string, string | number> = {}) =>
   }
   .menu button:hover,
   .menu button:focus-visible {
-    background: var(--paper, #f1f3f6);
+    background: var(--paper, var(--paper));
   }
   .rm {
     display: inline;
@@ -219,13 +219,13 @@ const hidden = (action: string, extra: Record<string, string | number> = {}) =>
   }
   .tool:hover,
   .grip:hover {
-    background: rgba(0, 0, 0, 0.06);
+    background: var(--hover);
   }
   .tool.danger {
-    color: #a32019;
+    color: var(--bad-ink);
   }
   .grip {
-    color: #8b93a1;
+    color: var(--ink-3);
     cursor: grab;
     touch-action: none;
   }
@@ -269,7 +269,7 @@ const hidden = (action: string, extra: Record<string, string | number> = {}) =>
     transform: translateX(-50%) translateY(3px);
     padding: 0.3rem 0.55rem;
     background: var(--ink, #14181f);
-    color: #fff;
+    color: var(--on-strong);
     font-size: 0.78rem;
     line-height: 1.3;
     white-space: nowrap;
