@@ -1,0 +1,48 @@
+{
+ "icao": "ESNW",
+ "name": "Norrvik",
+ "arp": {
+  "lat": 63.55,
+  "lon": 17.85,
+  "dms": "633300N 0175100E"
+ },
+ "elevation_ft": 245,
+ "magnetic_variation": "5°E (fixed)",
+ "transition_altitude_ft": 5000,
+ "atis": {
+  "name": "Norrvik ATIS",
+  "freq": "127.430"
+ },
+ "transition_level": "From the Swedish QNH table (TL = TA + transition layer)",
+ "acc_above": [
+  "ESOS F",
+  "ESOS N"
+ ],
+ "runways": [
+  {
+   "designator": "08",
+   "thr": {
+    "lat": 63.54902,
+    "lon": 17.824954
+   },
+   "qfu_mag": 80,
+   "qfu_true": 85.0,
+   "length_m": 2500,
+   "width_m": 45,
+   "thr_elev_ft": 250
+  },
+  {
+   "designator": "26",
+   "thr": {
+    "lat": 63.550975,
+    "lon": 17.875047
+   },
+   "qfu_mag": 260,
+   "qfu_true": 265.0,
+   "length_m": 2500,
+   "width_m": 45,
+   "thr_elev_ft": 240,
+   "preferred": true
+  }
+ ]
+}

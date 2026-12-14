@@ -1,0 +1,872 @@
+---
+import Base from '../../../layouts/Base.astro';
+import AppBar from '../../../components/AppBar.astro';
+import '../../../styles/app.css';
+import { db } from '../../../server/db';
+import { fmtDate, type LessonRow, type Course } from '../../../server/courses';
+import { parseBlocks, SCENARIOS } from '../../../server/blocks';
+export const prerender = false;
+
+const u = Astro.locals.user;
+if (!u) return Astro.redirect('/login/?next=' + encodeURIComponent(Astro.url.pathname));
+if (u.role !== 'staff') return new Response('Only training staff can edit lessons.', { status: 403 });
+
+const lesson = await db().prepare('SELECT * FROM lessons WHERE id = ?').bind(Number(Astro.params.id)).first<LessonRow>();
+if (!lesson) return new Response('Lesson not found', { status: 404 });
+const course = (await db().prepare('SELECT * FROM courses WHERE id = ?').bind(lesson.course_id).first<Course>())!;
+const { results: revs } = await db()
+  .prepare(
+    `SELECT r.id, r.created_at, coalesce(u.name, 'CID ' || r.cid) AS who FROM revisions r LEFT JOIN users u ON u.cid = r.cid
+     WHERE r.lesson_id = ? ORDER BY r.created_at DESC LIMIT 30`,
+  )
+  .bind(lesson.id)
+  .all<{ id: number; created_at: number; who: string }>();
+const editor = lesson.updated_by
+  ? await db().prepare('SELECT name FROM users WHERE cid = ?').bind(lesson.updated_by).first<{ name: string }>()
+  : null;
+
+const state = {
+  id: lesson.id,
+  course: { slug: course.slug, title: course.title, id: course.id },
+  title: lesson.title,
+  slug: lesson.slug,
+  blocks: parseBlocks(lesson.blocks),
+  published: lesson.published_blocks !== null,
+  publishedSame: lesson.published_blocks === lesson.blocks && lesson.published_title === lesson.title,
+  scenarios: SCENARIOS,
+  revisions: revs.map((r) => ({ id: r.id, when: fmtDate(r.created_at), who: r.who })),
+  updated: `${fmtDate(lesson.updated_at)}${editor ? ` by ${editor.name}` : ''}`,
+};
+---
+
+<Base title={`Edit: ${lesson.title} · Echo Sierra`}>
+  <AppBar user={u} current="courses" />
+  <div class="app ed">
+    <div class="edbar">
+      <div class="wrap edbar-row">
+        <p class="crumb data"><a href="/admin/courses/">Edit courses</a> / <a href={`/admin/courses/?c=${course.id}`}>{course.title}</a></p>
+        <div class="acts">
+          <span class="status small" id="status" aria-live="polite"></span>
+          <a class="btn btn-quiet btn-small" id="preview" target="_blank" rel="noopener">Preview</a>
+          <button class="btn btn-quiet btn-small" id="save" type="button">Save draft</button>
+          <button class="btn btn-primary btn-small" id="publish" type="button">Publish</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="wrap edgrid">
+      <div class="edmain">
+        <label class="visually-hidden" for="title">Lesson title</label>
+        <input id="title" class="title-in" type="text" placeholder="Lesson title" />
+        <div id="blocks"></div>
+        <div class="add" id="addEnd"></div>
+      </div>
+
+      <aside class="edside">
+        <section class="panel">
+          <h2 class="h">Status</h2>
+          <p class="small" id="pubstate"></p>
+          <p class="small muted">Last saved <span id="updated"></span></p>
+          <button class="linkish small" type="button" id="unpublish" hidden>Unpublish (hide from students)</button>
+        </section>
+        <section class="panel">
+          <h2 class="h">Address</h2>
+          <label class="field">
+            <span class="hint data">/learn/{course.slug}/</span>
+            <input id="slug" type="text" />
+          </label>
+        </section>
+        <section class="panel">
+          <h2 class="h">Published versions</h2>
+          <ul class="revs" id="revs"></ul>
+        </section>
+        <section class="panel help">
+          <h2 class="h">Writing text</h2>
+          <p class="small muted">
+            Text blocks use simple formatting: <code>## Heading</code>, <code>**bold**</code>, <code>*italic*</code>, <code>- list</code>, <code>[link](https://…)</code>. The buttons above each text box add it for you, and Preview shows the result.
+          </p>
+        </section>
+        <button class="linkish danger small" type="button" id="delete">Delete this lesson</button>
+      </aside>
+    </div>
+  </div>
+  <script type="application/json" id="ed-data" set:html={JSON.stringify(state).replace(/</g, '\\u003c')} />
+</Base>
+
+<script>
+  import { markdown, videoEmbed } from '../../../server/blocks';
+
+  type Q = { q: string; options: string[]; correct: number; explain: string };
+  type B =
+    | { id: string; type: 'text'; md: string }
+    | { id: string; type: 'callout'; tone: 'note' | 'important'; md: string }
+    | { id: string; type: 'image'; key: string; alt: string; caption: string }
+    | { id: string; type: 'video'; url: string; caption: string }
+    | { id: string; type: 'quiz'; title: string; questions: Q[] }
+    | { id: string; type: 'sim'; title: string; scenario: string; md: string };
+
+  const S = JSON.parse(document.getElementById('ed-data')!.textContent!);
+  let blocks: B[] = S.blocks;
+  let title: string = S.title;
+  let slug: string = S.slug;
+  let published: boolean = S.published;
+  let publishedSame: boolean = S.publishedSame;
+  let dirty = false;
+  let saving: Promise<void> | null = null;
+  let timer = 0;
+
+  const $ = <T extends HTMLElement>(s: string, r: ParentNode = document) => r.querySelector(s) as T;
+  const esc = (s: string) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+  const uid = () => 'b' + Math.random().toString(36).slice(2, 9);
+
+  const LABEL: Record<B['type'], string> = { text: 'Text', callout: 'Note box', image: 'Image', video: 'Video', quiz: 'Quiz', sim: 'Simulator exercise' };
+  const NEW: Record<B['type'], () => B> = {
+    text: () => ({ id: uid(), type: 'text', md: '' }),
+    callout: () => ({ id: uid(), type: 'callout', tone: 'note', md: '' }),
+    image: () => ({ id: uid(), type: 'image', key: '', alt: '', caption: '' }),
+    video: () => ({ id: uid(), type: 'video', url: '', caption: '' }),
+    quiz: () => ({ id: uid(), type: 'quiz', title: '', questions: [{ q: '', options: ['', ''], correct: 0, explain: '' }] }),
+    sim: () => ({ id: uid(), type: 'sim', title: '', scenario: S.scenarios[0].id, md: '' }),
+  };
+
+  // ---------- Saving ----------
+  async function api(method: string, body?: unknown) {
+    const r = await fetch(`/api/admin/lessons/${S.id}`, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+    if (!r.ok) throw new Error((await r.text()) || `Error ${r.status}`);
+    return r.json();
+  }
+  function setStatus(t: string, kind = '') {
+    const el = $('#status');
+    el.textContent = t;
+    el.className = 'status small ' + kind;
+  }
+  function touch() {
+    dirty = true;
+    publishedSame = false;
+    setStatus('Unsaved changes');
+    renderSide();
+    clearTimeout(timer);
+    timer = window.setTimeout(() => save(), 2500); // autosave the draft
+  }
+  async function save() {
+    clearTimeout(timer);
+    if (saving) await saving;
+    if (!dirty) return;
+    setStatus('Saving…');
+    saving = (async () => {
+      try {
+        dirty = false;
+        const r = await api('PUT', { title, slug, blocks });
+        slug = r.slug;
+        ($('#slug') as HTMLInputElement).value = slug;
+        $('#updated').textContent = 'just now';
+        setStatus('Draft saved', 'ok');
+        renderSide();
+      } catch (e) {
+        dirty = true;
+        setStatus((e as Error).message, 'err');
+      } finally {
+        saving = null;
+      }
+    })();
+    await saving;
+  }
+  window.addEventListener('beforeunload', (e) => {
+    if (dirty) e.preventDefault();
+  });
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      save();
+    }
+  });
+
+  // ---------- Side panel ----------
+  function renderSide() {
+    $('#pubstate').innerHTML = !published
+      ? '<b class="st draft">Draft.</b> Students can’t see this lesson yet.'
+      : publishedSame && !dirty
+        ? '<b class="st published">Published.</b> Students see this version.'
+        : '<b class="st changed">Published, with changes.</b> Students see the last published version until you publish again.';
+    $('#unpublish').hidden = !published;
+    ($('#preview') as HTMLAnchorElement).href = `/learn/${S.course.slug}/${slug}/?draft`;
+    $('#revs').innerHTML = S.revisions.length
+      ? S.revisions
+          .map(
+            (r: any, i: number) =>
+              `<li><span><span class="data">${esc(r.when)}</span><br><span class="muted">${esc(r.who)}${i === 0 && published ? ' · current' : ''}</span></span><button type="button" class="linkish small" data-rev="${r.id}">Restore</button></li>`,
+          )
+          .join('')
+      : '<li class="muted">None yet. Each time you publish, a copy is kept here.</li>';
+    document.querySelectorAll<HTMLButtonElement>('[data-rev]').forEach(
+      (b) =>
+        (b.onclick = async () => {
+          if (!confirm('Replace the current draft with this version? You can still undo by restoring another version.')) return;
+          await save();
+          const r = await api('POST', { action: 'restore', revision: Number(b.dataset.rev) });
+          title = r.title;
+          blocks = r.blocks;
+          ($('#title') as HTMLInputElement).value = title;
+          publishedSame = false;
+          renderBlocks();
+          renderSide();
+          setStatus('Version restored into the draft', 'ok');
+        }),
+    );
+  }
+
+  // ---------- Blocks ----------
+  function addBar(at: number) {
+    return `<div class="addbar" data-at="${at}"><span class="addlbl">Add</span>${(Object.keys(LABEL) as B['type'][])
+      .map((t) => `<button type="button" data-add="${t}">${LABEL[t]}</button>`)
+      .join('')}</div>`;
+  }
+
+  const TOOLS: [string, string, string][] = [
+    ['B', 'Bold', '**|**'],
+    ['I', 'Italic', '*|*'],
+    ['H2', 'Heading', '\n## |\n'],
+    ['H3', 'Subheading', '\n### |\n'],
+    ['•', 'Bullet list', '\n- |'],
+    ['1.', 'Numbered list', '\n1. |'],
+    ['Link', 'Link', '[|](https://)'],
+    ['Table', 'Table', '\n| Column | Column |\n| --- | --- |\n| | |\n'],
+  ];
+  const mdEditor = (b: { id: string; md: string }, rows = 8, ph = 'Write here…') => `
+    <div class="mdtools">${TOOLS.map(([l, t, s]) => `<button type="button" title="${t}" data-tool="${esc(s)}">${l}</button>`).join('')}
+      <button type="button" class="pv" data-pv>Preview</button></div>
+    <textarea data-f="md" rows="${rows}" placeholder="${ph}">${esc(b.md)}</textarea>
+    <div class="mdpreview prose" hidden></div>`;
+
+  function body(b: B): string {
+    switch (b.type) {
+      case 'text':
+        return mdEditor(b, 10);
+      case 'callout':
+        return `<label class="field inline">Kind <select data-f="tone"><option value="note"${b.tone === 'note' ? ' selected' : ''}>Note</option><option value="important"${b.tone === 'important' ? ' selected' : ''}>Important</option></select></label>${mdEditor(b, 3, 'Something to point out…')}`;
+      case 'image':
+        return `<div class="imgbox">${b.key ? `<img src="/media/${esc(b.key)}" alt="">` : '<p class="muted small">No image yet.</p>'}
+            <label class="btn btn-quiet btn-small up">${b.key ? 'Replace image' : 'Upload image'}<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-upload hidden></label>
+            <span class="small muted" data-upmsg>PNG, JPEG, WebP or GIF, up to 10 MB. You can also drop a file here.</span></div>
+          <div class="two"><label class="field">Description for screen readers<input type="text" data-f="alt" value="${esc(b.alt)}" placeholder="What the image shows"></label>
+          <label class="field">Caption <span class="hint">(optional)</span><input type="text" data-f="caption" value="${esc(b.caption)}"></label></div>`;
+      case 'video': {
+        const ok = b.url ? videoEmbed(b.url) : null;
+        return `<div class="two"><label class="field">YouTube or Vimeo link<input type="url" data-f="url" value="${esc(b.url)}" placeholder="https://www.youtube.com/watch?v=…"></label>
+          <label class="field">Caption <span class="hint">(optional)</span><input type="text" data-f="caption" value="${esc(b.caption)}"></label></div>
+          <p class="small ${b.url && !ok ? 'warn' : 'muted'}" data-vmsg>${!b.url ? 'Paste a link to the video.' : ok ? 'Recognised. Students will see the video in the lesson.' : 'Not a YouTube or Vimeo link: students will get a plain link instead.'}</p>
+          ${ok ? `<div class="b-frame small-frame"><iframe src="${esc(ok)}" title="Video preview" loading="lazy" allowfullscreen></iframe></div>` : ''}`;
+      }
+      case 'sim':
+        return `<div class="two"><label class="field">Title<input type="text" data-f="title" value="${esc(b.title)}" placeholder="For example: Vectoring to the ILS"></label>
+          <label class="field">Scenario<select data-f="scenario">${S.scenarios.map((s: any) => `<option value="${s.id}"${s.id === b.scenario ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label></div>
+          <label class="field">What the student should do</label>${mdEditor(b, 4, 'For example: take the arrivals from MYREN and vector them for runway 26…')}`;
+      case 'quiz':
+        return `<label class="field">Quiz title <span class="hint">(optional)</span><input type="text" data-f="title" value="${esc(b.title)}" placeholder="Check your understanding"></label>
+          <ol class="qs">${b.questions
+            .map(
+              (q, qi) => `<li class="qcard" data-q="${qi}">
+              <div class="qhead"><b>Question ${qi + 1}</b><button type="button" class="linkish small danger" data-qdel ${b.questions.length < 2 ? 'disabled' : ''}>Remove</button></div>
+              <textarea data-qf="q" rows="2" placeholder="The question">${esc(q.q)}</textarea>
+              <p class="small muted">Answers: tick the right one.</p>
+              <ul class="opts">${q.options
+                .map(
+                  (o, oi) => `<li><input type="radio" name="c-${b.id}-${qi}" data-correct="${oi}" ${q.correct === oi ? 'checked' : ''} aria-label="Answer ${oi + 1} is correct">
+                  <input type="text" data-opt="${oi}" value="${esc(o)}" placeholder="Answer ${oi + 1}">
+                  <button type="button" class="x" data-odel="${oi}" ${q.options.length < 3 ? 'disabled' : ''} aria-label="Remove answer ${oi + 1}">×</button></li>`,
+                )
+                .join('')}</ul>
+              ${q.options.length < 8 ? '<button type="button" class="linkish small" data-oadd>+ Add answer</button>' : ''}
+              <label class="field">Explanation shown after answering <span class="hint">(optional)</span><textarea data-qf="explain" rows="2">${esc(q.explain)}</textarea></label>
+            </li>`,
+            )
+            .join('')}</ol>
+          <button type="button" class="btn btn-quiet btn-small" data-qadd>+ Add question</button>`;
+    }
+  }
+
+  function renderBlocks() {
+    const box = $('#blocks');
+    box.innerHTML =
+      blocks
+        .map(
+          (b, i) => `${addBar(i)}<section class="blk" data-i="${i}" data-type="${b.type}">
+            <header><span class="bt">${LABEL[b.type]}</span><span class="bctl">
+              <button type="button" data-mv="-1" ${i === 0 ? 'disabled' : ''} aria-label="Move up">↑</button>
+              <button type="button" data-mv="1" ${i === blocks.length - 1 ? 'disabled' : ''} aria-label="Move down">↓</button>
+              <button type="button" data-del aria-label="Delete block">Delete</button></span></header>
+            <div class="bb">${body(b)}</div></section>`,
+        )
+        .join('') || '<p class="empty small">This lesson is empty. Add a block below.</p>';
+    $('#addEnd').innerHTML = addBar(blocks.length);
+    wire();
+  }
+
+  function rerenderBlock(i: number) {
+    const sec = $(`.blk[data-i="${i}"]`);
+    const bb = $('.bb', sec);
+    bb.innerHTML = body(blocks[i]);
+    wireBlock(sec);
+  }
+
+  function wire() {
+    document.querySelectorAll<HTMLButtonElement>('[data-add]').forEach(
+      (btn) =>
+        (btn.onclick = () => {
+          const at = Number(btn.closest<HTMLElement>('.addbar')!.dataset.at);
+          blocks.splice(at, 0, NEW[btn.dataset.add as B['type']]());
+          renderBlocks();
+          touch();
+          $(`.blk[data-i="${at}"] textarea, .blk[data-i="${at}"] input`)?.focus();
+        }),
+    );
+    document.querySelectorAll<HTMLElement>('.blk').forEach(wireBlock);
+  }
+
+  function wireBlock(sec: HTMLElement) {
+    const i = Number(sec.dataset.i);
+    const b = () => blocks[i] as any;
+    sec.querySelectorAll<HTMLButtonElement>('[data-mv]').forEach(
+      (m) =>
+        (m.onclick = () => {
+          const j = i + Number(m.dataset.mv);
+          [blocks[i], blocks[j]] = [blocks[j], blocks[i]];
+          renderBlocks();
+          touch();
+        }),
+    );
+    $<HTMLButtonElement>('[data-del]', sec).onclick = () => {
+      const empty = JSON.stringify(blocks[i]) === JSON.stringify({ ...NEW[blocks[i].type](), id: blocks[i].id });
+      if (!empty && !confirm(`Delete this ${LABEL[blocks[i].type].toLowerCase()} block?`)) return;
+      blocks.splice(i, 1);
+      renderBlocks();
+      touch();
+    };
+    // Simple fields
+    sec.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('[data-f]').forEach((el) => {
+      el.addEventListener('input', () => {
+        b()[el.dataset.f!] = el.value;
+        touch();
+        if (blocks[i].type === 'video' && el.dataset.f === 'url') {
+          clearTimeout((el as any)._t);
+          (el as any)._t = setTimeout(() => {
+            rerenderBlock(i);
+            const inp = $<HTMLInputElement>('[data-f="url"]', sec);
+            inp.focus();
+            inp.setSelectionRange(inp.value.length, inp.value.length);
+          }, 600);
+        }
+      });
+    });
+    // Markdown toolbar + preview
+    const ta = sec.querySelector<HTMLTextAreaElement>('textarea[data-f="md"]');
+    if (ta) {
+      sec.querySelectorAll<HTMLButtonElement>('[data-tool]').forEach(
+        (t) =>
+          (t.onclick = () => {
+            const [pre, post = ''] = t.dataset.tool!.split('|');
+            const s = ta.selectionStart,
+              e = ta.selectionEnd;
+            const sel = ta.value.slice(s, e);
+            ta.setRangeText(pre + sel + post, s, e, 'end');
+            ta.focus();
+            if (!sel) ta.setSelectionRange(s + pre.length, s + pre.length);
+            ta.dispatchEvent(new Event('input'));
+          }),
+      );
+      const pv = $<HTMLButtonElement>('[data-pv]', sec);
+      const out = $<HTMLElement>('.mdpreview', sec);
+      pv.onclick = () => {
+        const on = out.hidden;
+        out.hidden = !on;
+        ta.hidden = on;
+        pv.textContent = on ? 'Edit' : 'Preview';
+        pv.classList.toggle('on', on);
+        sec.querySelectorAll<HTMLButtonElement>('[data-tool]').forEach((x) => (x.disabled = on));
+        if (on) out.innerHTML = markdown(ta.value) || '<p class="muted">Nothing written yet.</p>';
+      };
+    }
+    // Image upload (button or drop)
+    const up = sec.querySelector<HTMLInputElement>('[data-upload]');
+    if (up) {
+      const send = async (file: File) => {
+        const msg = $<HTMLElement>('[data-upmsg]', sec);
+        msg.textContent = 'Uploading…';
+        const fd = new FormData();
+        fd.append('file', file);
+        const r = await fetch('/api/admin/media', { method: 'POST', body: fd });
+        if (!r.ok) {
+          msg.textContent = await r.text();
+          msg.classList.add('warn');
+          return;
+        }
+        b().key = (await r.json()).key;
+        if (!b().alt) b().alt = file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ');
+        rerenderBlock(i);
+        touch();
+      };
+      up.onchange = () => up.files?.[0] && send(up.files[0]);
+      const box = $<HTMLElement>('.imgbox', sec);
+      box.ondragover = (e) => {
+        e.preventDefault();
+        box.classList.add('drop');
+      };
+      box.ondragleave = () => box.classList.remove('drop');
+      box.ondrop = (e) => {
+        e.preventDefault();
+        box.classList.remove('drop');
+        const f = e.dataTransfer?.files?.[0];
+        if (f) send(f);
+      };
+    }
+    // Quiz
+    if (blocks[i].type === 'quiz') {
+      const qz = blocks[i] as Extract<B, { type: 'quiz' }>;
+      sec.querySelectorAll<HTMLElement>('.qcard').forEach((card) => {
+        const qi = Number(card.dataset.q);
+        const q = qz.questions[qi];
+        card.querySelectorAll<HTMLTextAreaElement>('[data-qf]').forEach((el) =>
+          el.addEventListener('input', () => {
+            (q as any)[el.dataset.qf!] = el.value;
+            touch();
+          }),
+        );
+        card.querySelectorAll<HTMLInputElement>('[data-opt]').forEach((el) =>
+          el.addEventListener('input', () => {
+            q.options[Number(el.dataset.opt)] = el.value;
+            touch();
+          }),
+        );
+        card.querySelectorAll<HTMLInputElement>('[data-correct]').forEach((el) =>
+          el.addEventListener('change', () => {
+            q.correct = Number(el.dataset.correct);
+            touch();
+          }),
+        );
+        card.querySelectorAll<HTMLButtonElement>('[data-odel]').forEach(
+          (el) =>
+            (el.onclick = () => {
+              const oi = Number(el.dataset.odel);
+              q.options.splice(oi, 1);
+              if (q.correct === oi) q.correct = 0;
+              else if (q.correct > oi) q.correct--;
+              rerenderBlock(i);
+              touch();
+            }),
+        );
+        const oadd = card.querySelector<HTMLButtonElement>('[data-oadd]');
+        if (oadd)
+          oadd.onclick = () => {
+            q.options.push('');
+            rerenderBlock(i);
+            touch();
+            $<HTMLInputElement>(`.qcard[data-q="${qi}"] [data-opt="${q.options.length - 1}"]`, sec).focus();
+          };
+        $<HTMLButtonElement>('[data-qdel]', card).onclick = () => {
+          if (!confirm(`Remove question ${qi + 1}?`)) return;
+          qz.questions.splice(qi, 1);
+          rerenderBlock(i);
+          touch();
+        };
+      });
+      $<HTMLButtonElement>('[data-qadd]', sec).onclick = () => {
+        qz.questions.push({ q: '', options: ['', ''], correct: 0, explain: '' });
+        rerenderBlock(i);
+        touch();
+        $<HTMLTextAreaElement>(`.qcard[data-q="${qz.questions.length - 1}"] [data-qf="q"]`, sec).focus();
+      };
+    }
+  }
+
+  // ---------- Top bar ----------
+  const titleIn = $('#title') as HTMLInputElement;
+  titleIn.value = title;
+  titleIn.addEventListener('input', () => {
+    title = titleIn.value;
+    touch();
+  });
+  const slugIn = $('#slug') as HTMLInputElement;
+  slugIn.value = slug;
+  slugIn.addEventListener('change', () => {
+    slug = slugIn.value;
+    touch();
+  });
+  $('#save').onclick = () => save();
+  $('#publish').onclick = async () => {
+    const empty = blocks.filter((b) => b.type === 'quiz').some((b: any) => b.questions.some((q: Q) => !q.q.trim() || q.options.some((o) => !o.trim())));
+    if (empty && !confirm('A quiz has an empty question or answer. Publish anyway?')) return;
+    await save();
+    if (dirty) return;
+    setStatus('Publishing…');
+    try {
+      await api('POST', { action: 'publish' });
+      published = true;
+      publishedSame = true;
+      S.revisions.unshift({ id: 0, when: 'Just now', who: 'You' });
+      setStatus('Published. Students can see it now.', 'ok');
+      renderSide();
+      // reload the version list with real ids in the background
+      const doc = new DOMParser().parseFromString(await (await fetch(location.href)).text(), 'text/html');
+      S.revisions = JSON.parse(doc.getElementById('ed-data')!.textContent!).revisions;
+      renderSide();
+    } catch (e) {
+      setStatus((e as Error).message, 'err');
+    }
+  };
+  $('#unpublish').onclick = async () => {
+    if (!confirm('Hide this lesson from students? The draft and the version history are kept.')) return;
+    await api('POST', { action: 'unpublish' });
+    published = false;
+    setStatus('Unpublished', 'ok');
+    renderSide();
+  };
+  $('#delete').onclick = async () => {
+    if (!confirm('Delete this lesson for good? Its history and students’ progress on it are deleted too.')) return;
+    dirty = false;
+    await api('DELETE');
+    location.href = `/admin/courses/?c=${S.course.id}`;
+  };
+
+  $('#updated').textContent = S.updated;
+  setStatus(publishedSame ? 'All changes published' : 'Draft saved');
+  renderBlocks();
+  renderSide();
+</script>
+
+<style>
+  .ed {
+    padding-bottom: var(--space-xl);
+  }
+  .edbar {
+    position: sticky;
+    top: calc(4.25rem + 1px); /* just under the site header, which is sticky too */
+    z-index: 20;
+    background: var(--paper);
+    border-bottom: 1px solid var(--rule);
+  }
+  .edbar-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem 1.5rem;
+    align-items: center;
+    justify-content: space-between;
+    padding-block: 0.7rem;
+  }
+  .edbar .crumb {
+    margin: 0;
+  }
+  .acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+  }
+  .status {
+    color: var(--ink-3);
+    margin-right: 0.5rem;
+  }
+  :global(.status.ok) {
+    color: #2f7d4f;
+  }
+  :global(.status.err) {
+    color: #a32019;
+  }
+  .edgrid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 19rem;
+    gap: clamp(1.5rem, 1rem + 3vw, 3rem);
+    align-items: start;
+    padding-top: var(--space-m);
+  }
+  .title-in {
+    width: 100%;
+    font: 600 var(--step-3) / 1.05 var(--font-display);
+    letter-spacing: -0.03em;
+    color: var(--ink);
+    background: transparent;
+    border: 0;
+    border-bottom: 1.5px solid var(--rule);
+    padding: 0.2rem 0 0.6rem;
+    margin-bottom: 0.6rem;
+  }
+  .title-in:focus {
+    outline: none;
+    border-color: var(--magenta);
+  }
+  .edside {
+    position: sticky;
+    top: 9.5rem;
+    display: grid;
+    gap: 0.9rem;
+  }
+  .edside .panel {
+    padding: 1rem 1.1rem;
+    display: grid;
+    gap: 0.5rem;
+  }
+  .h {
+    font-size: var(--step-0);
+  }
+  :global(.st.draft) {
+    color: #8a5a00;
+  }
+  :global(.st.published) {
+    color: #2f7d4f;
+  }
+  :global(.st.changed) {
+    color: var(--magenta);
+  }
+  .revs {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    font-size: var(--step--1);
+    max-height: 16rem;
+    overflow: auto;
+  }
+  :global(.revs li) {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.45rem 0;
+    border-top: 1px solid var(--rule);
+  }
+  .help code {
+    font-size: 0.85em;
+    background: var(--paper-2);
+    padding: 0 0.25em;
+    border-radius: 2px;
+  }
+
+  /* Blocks */
+  :global(.blk) {
+    background: #fff;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+  }
+  :global(.blk:focus-within) {
+    border-color: var(--rule-strong);
+    box-shadow: 0 8px 24px -16px rgb(12 33 52 / 0.35);
+  }
+  :global(.blk > header) {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.45rem 0.6rem 0.45rem 0.9rem;
+    border-bottom: 1px solid var(--rule);
+    background: var(--paper);
+    border-radius: 4px 4px 0 0;
+  }
+  :global(.bt) {
+    font-size: var(--step--1);
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--magenta);
+  }
+  :global(.bctl) {
+    display: flex;
+    gap: 0.25rem;
+  }
+  :global(.bctl button) {
+    font: inherit;
+    font-size: 0.8rem;
+    min-width: 1.9rem;
+    height: 1.75rem;
+    padding: 0 0.5rem;
+    border: 1px solid var(--rule);
+    background: #fff;
+    border-radius: 3px;
+    cursor: pointer;
+    color: var(--ink-2);
+  }
+  :global(.bctl button:hover:not(:disabled)) {
+    border-color: var(--ink-3);
+    color: var(--ink);
+  }
+  :global(.bctl button:disabled) {
+    opacity: 0.35;
+    cursor: default;
+  }
+  :global(.bctl [data-del]:hover) {
+    color: #a32019 !important;
+    border-color: #a32019 !important;
+  }
+  :global(.bb) {
+    padding: 0.9rem;
+    display: grid;
+    gap: 0.7rem;
+  }
+  :global(.mdtools) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+  :global(.mdtools button) {
+    font: 600 0.78rem var(--font-body);
+    min-width: 2rem;
+    height: 1.8rem;
+    padding: 0 0.5rem;
+    border: 1px solid var(--rule);
+    background: var(--paper);
+    border-radius: 3px;
+    cursor: pointer;
+    color: var(--ink-2);
+  }
+  :global(.mdtools button:hover:not(:disabled)) {
+    color: var(--ink);
+    border-color: var(--ink-3);
+  }
+  :global(.mdtools button:disabled) {
+    opacity: 0.35;
+  }
+  :global(.mdtools .pv) {
+    margin-left: auto;
+  }
+  :global(.mdtools .pv.on),
+  :global(.mdtools .pv.on:hover) {
+    background: var(--ink);
+    color: var(--paper);
+    border-color: var(--ink);
+  }
+  :global(.mdpreview) {
+    border: 1px dashed var(--rule-strong);
+    border-radius: 3px;
+    padding: 0.8rem 1rem;
+    min-height: 4rem;
+  }
+  :global(.two) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.8rem;
+  }
+  :global(.field.inline) {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+  :global(.field.inline select) {
+    width: auto;
+  }
+  :global(.imgbox) {
+    display: grid;
+    gap: 0.6rem;
+    justify-items: start;
+    border: 1px dashed var(--rule-strong);
+    border-radius: 3px;
+    padding: 0.9rem;
+  }
+  :global(.imgbox.drop) {
+    border-color: var(--magenta);
+    background: var(--magenta-soft);
+  }
+  :global(.imgbox img) {
+    max-width: 100%;
+    max-height: 22rem;
+    border-radius: 3px;
+    border: 1px solid var(--rule);
+  }
+  :global(.up) {
+    cursor: pointer;
+  }
+  :global(.warn) {
+    color: #8a5a00 !important;
+  }
+  :global(.small-frame) {
+    max-width: 28rem;
+  }
+  :global(.qs) {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.8rem;
+  }
+  :global(.qcard) {
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+    padding: 0.8rem 0.9rem;
+    display: grid;
+    gap: 0.5rem;
+    background: var(--paper);
+  }
+  :global(.qhead) {
+    display: flex;
+    justify-content: space-between;
+  }
+  :global(.opts) {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.35rem;
+  }
+  :global(.opts li) {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 0.5rem;
+    align-items: center;
+  }
+  :global(.opts input[type='radio']) {
+    accent-color: #2f7d4f;
+    width: 1.05rem;
+    height: 1.05rem;
+  }
+  :global(.opts .x) {
+    border: 0;
+    background: none;
+    font-size: 1.2rem;
+    color: var(--ink-3);
+    cursor: pointer;
+    width: 1.6rem;
+  }
+  :global(.opts .x:disabled) {
+    opacity: 0.25;
+  }
+  :global(.addbar) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    align-items: center;
+    padding: 0.55rem 0;
+    opacity: 0.45;
+    transition: opacity 0.15s;
+  }
+  :global(.addbar:hover),
+  :global(.addbar:focus-within),
+  :global(#addEnd .addbar) {
+    opacity: 1;
+  }
+  :global(.addlbl) {
+    font-size: var(--step--1);
+    color: var(--ink-3);
+    margin-right: 0.3rem;
+  }
+  :global(.addbar button) {
+    font: 500 0.8rem var(--font-body);
+    border: 1px dashed var(--rule-strong);
+    background: transparent;
+    border-radius: 999px;
+    padding: 0.22rem 0.75rem;
+    cursor: pointer;
+    color: var(--ink-2);
+  }
+  :global(.addbar button:hover) {
+    border-style: solid;
+    border-color: var(--magenta);
+    color: var(--magenta);
+    background: #fff;
+  }
+  @media (max-width: 960px) {
+    .edgrid {
+      grid-template-columns: 1fr;
+    }
+    .edside {
+      position: static;
+    }
+    :global(.two) {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

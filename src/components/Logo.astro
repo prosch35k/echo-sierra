@@ -1,0 +1,40 @@
+---
+// Wordmark: a compulsory reporting point (filled triangle), the chart symbol
+// for a fix you must call. Echo Sierra is spelled the way a controller says "ES".
+interface Props { tone?: 'ink' | 'light' }
+const { tone = 'ink' } = Astro.props;
+---
+
+<span class:list={['logo', tone]}>
+  <svg viewBox="0 0 28 28" aria-hidden="true">
+    <path d="M14 3 L25.5 23.5 H2.5 Z" fill="currentColor" />
+    <circle cx="14" cy="16.2" r="2.6" fill="var(--logo-hole)" />
+  </svg>
+  <span class="name">Echo Sierra</span>
+</span>
+
+<style>
+  .logo {
+    --logo-hole: var(--paper);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    font-family: var(--font-display);
+    font-weight: 650;
+    font-size: 1.22rem;
+    letter-spacing: -0.02em;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .logo.light {
+    --logo-hole: var(--night);
+  }
+  svg {
+    width: 1.35rem;
+    height: 1.35rem;
+    color: var(--magenta);
+  }
+  .light svg {
+    color: var(--night-magenta);
+  }
+</style>

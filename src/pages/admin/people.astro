@@ -1,0 +1,135 @@
+---
+import Base from '../../layouts/Base.astro';
+import AppBar from '../../components/AppBar.astro';
+import '../../styles/app.css';
+import { db } from '../../server/db';
+import { adminCids, ROLE_LABEL, type Role, type User } from '../../server/auth';
+import { TRAININGS } from '../../server/trainings';
+import { fmtDate } from '../../server/courses';
+export const prerender = false;
+
+const u = Astro.locals.user;
+if (!u) return Astro.redirect('/login/?next=' + encodeURIComponent(Astro.url.pathname));
+if (u.role !== 'staff') return new Response('Only training staff can see this page.', { status: 403 });
+
+let msg = '';
+let err = '';
+if (Astro.request.method === 'POST') {
+  const f = await Astro.request.formData();
+  const cid = Number(f.get('cid'));
+  const role = String(f.get('role')) as Role;
+  const training = String(f.get('training') || '') || null;
+  if (!['student', 'mentor', 'staff'].includes(role)) err = 'Unknown role.';
+  else if (training && !TRAININGS.includes(training)) err = 'Unknown training.';
+  else if (cid === u.cid && role !== 'staff') err = 'You can’t remove your own staff role. Ask another staff member.';
+  else if (adminCids().includes(cid) && role !== 'staff') err = 'This person is set as staff in the site settings (ADMIN_CIDS).';
+  else {
+    await db().prepare('UPDATE users SET role = ?, training = ? WHERE cid = ?').bind(role, training, cid).run();
+    msg = `Saved ${cid}.`;
+  }
+}
+
+const q = (Astro.url.searchParams.get('q') ?? '').trim();
+const filter = Astro.url.searchParams.get('role') ?? '';
+const { results: people } = await db()
+  .prepare(
+    `SELECT cid, name, rating, role, training, last_seen FROM users
+     WHERE (?1 = '' OR name LIKE '%' || ?1 || '%' OR CAST(cid AS TEXT) LIKE ?1 || '%') AND (?2 = '' OR role = ?2)
+     ORDER BY CASE role WHEN 'staff' THEN 0 WHEN 'mentor' THEN 1 ELSE 2 END, name LIMIT 500`,
+  )
+  .bind(q, filter)
+  .all<User & { last_seen: number }>();
+---
+
+<Base title="People · Echo Sierra">
+  <AppBar user={u} current="people" />
+  <div class="app">
+    <header class="page-head wrap">
+      <h1>People</h1>
+      <p class="lede muted">
+        Everyone who has logged in. Set each person's role, and for students the training they're in: that decides which courses they see.
+      </p>
+    </header>
+    <section class="section wrap">
+      {msg && <p class="notice ok" role="status">{msg}</p>}
+      {err && <p class="notice error" role="alert">{err}</p>}
+      <form class="filters" method="get">
+        <label class="field">Search<input name="q" type="text" value={q} placeholder="Name or CID" /></label>
+        <label class="field">
+          Role
+          <select name="role">
+            <option value="">Everyone</option>
+            {(['student', 'mentor', 'staff'] as Role[]).map((r) => <option value={r} selected={filter === r}>{ROLE_LABEL[r]}</option>)}
+          </select>
+        </label>
+        <button class="btn btn-quiet btn-small" type="submit">Filter</button>
+      </form>
+      {
+        people.length === 0 ? (
+          <div class="empty"><p>No one matches.</p></div>
+        ) : (
+          <div class="scroll">
+            <table class="list">
+              <thead>
+                <tr><th>Name</th><th>CID</th><th>Rating</th><th>Role</th><th>Training</th><th>Last seen</th><th></th></tr>
+              </thead>
+              <tbody>
+                {people.map((p) => (
+                  <tr>
+                    <td><b>{p.name}</b></td>
+                    <td class="data">{p.cid}</td>
+                    <td class="data">{p.rating}</td>
+                    <td>
+                      <select name="role" form={`f${p.cid}`} aria-label={`Role for ${p.name}`}>
+                        {(['student', 'mentor', 'staff'] as Role[]).map((r) => <option value={r} selected={p.role === r}>{ROLE_LABEL[r]}</option>)}
+                      </select>
+                    </td>
+                    <td>
+                      <select name="training" form={`f${p.cid}`} aria-label={`Training for ${p.name}`}>
+                        <option value="">None</option>
+                        {TRAININGS.map((t) => <option selected={p.training === t}>{t}</option>)}
+                      </select>
+                    </td>
+                    <td class="data muted">{fmtDate(p.last_seen)}</td>
+                    <td>
+                      <form method="post" id={`f${p.cid}`}>
+                        <input type="hidden" name="cid" value={p.cid} />
+                        <button class="btn btn-quiet btn-small" type="submit">Save</button>
+                      </form>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )
+      }
+      <p class="small muted note">
+        People appear here after they log in for the first time. Students only see courses for their own training and courses marked “For everyone”. Mentors and training staff see all courses.
+      </p>
+    </section>
+  </div>
+</Base>
+
+<style>
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.8rem;
+    align-items: end;
+    margin-bottom: 1.2rem;
+  }
+  .filters .field {
+    min-width: 12rem;
+  }
+  .scroll {
+    overflow-x: auto;
+  }
+  .notice {
+    margin-bottom: 1rem;
+  }
+  .note {
+    margin-top: 1.2rem;
+    max-width: 70ch;
+  }
+</style>

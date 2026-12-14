@@ -1,0 +1,380 @@
+---
+import Base from '../../layouts/Base.astro';
+import AppBar from '../../components/AppBar.astro';
+import '../../styles/app.css';
+import { db, now } from '../../server/db';
+import { allCourses, slugify, fmtDate, type Course } from '../../server/courses';
+import { TRAININGS } from '../../server/trainings';
+export const prerender = false;
+
+const u = Astro.locals.user;
+if (!u) return Astro.redirect('/login/?next=' + encodeURIComponent(Astro.url.pathname));
+if (u.role !== 'staff') return new Response('Only training staff can edit courses.', { status: 403 });
+
+let err = '';
+const sel = Number(Astro.url.searchParams.get('c')) || 0;
+
+/** A slug that isn't taken yet: "phraseology", "phraseology-2", ... */
+async function freeSlug(table: 'courses' | 'lessons', base: string, courseId?: number) {
+  for (let i = 1; i < 100; i++) {
+    const s = i === 1 ? base : `${base}-${i}`;
+    const hit =
+      table === 'courses'
+        ? await db().prepare('SELECT 1 FROM courses WHERE slug = ?').bind(s).first()
+        : await db().prepare('SELECT 1 FROM lessons WHERE course_id = ? AND slug = ?').bind(courseId, s).first();
+    if (!hit) return s;
+  }
+  return `${base}-${Date.now()}`;
+}
+
+if (Astro.request.method === 'POST') {
+  const f = await Astro.request.formData();
+  const action = String(f.get('action'));
+  const id = Number(f.get('id'));
+  const training = String(f.get('training') ?? '');
+  if (training && !TRAININGS.includes(training)) err = 'Unknown training.';
+  else if (action === 'create-course') {
+    const title = String(f.get('title') ?? '').trim();
+    if (!title) err = 'Give the course a title.';
+    else {
+      const slug = await freeSlug('courses', slugify(title));
+      const r = await db()
+        .prepare('INSERT INTO courses (slug, title, training, summary, position, created_at) VALUES (?, ?, ?, ?, 0, ?) RETURNING id')
+        .bind(slug, title, training, String(f.get('summary') ?? '').trim(), now())
+        .first<{ id: number }>();
+      return Astro.redirect(`/admin/courses/?c=${r!.id}`);
+    }
+  } else if (action === 'save-course') {
+    const title = String(f.get('title') ?? '').trim();
+    if (!title) err = 'The course needs a title.';
+    else {
+      await db()
+        .prepare('UPDATE courses SET title = ?, training = ?, summary = ?, position = ? WHERE id = ?')
+        .bind(title, training, String(f.get('summary') ?? '').trim(), Number(f.get('position')) || 0, id)
+        .run();
+      return Astro.redirect(`/admin/courses/?c=${id}&saved=1`);
+    }
+  } else if (action === 'delete-course') {
+    const n = await db().prepare('SELECT count(*) n FROM lessons WHERE course_id = ?').bind(id).first<{ n: number }>();
+    if (n && n.n > 0) err = 'Delete or move the lessons first. A course with lessons can’t be deleted.';
+    else {
+      await db().prepare('DELETE FROM courses WHERE id = ?').bind(id).run();
+      return Astro.redirect('/admin/courses/');
+    }
+  } else if (action === 'create-lesson') {
+    const title = String(f.get('title') ?? '').trim() || 'Untitled lesson';
+    const slug = await freeSlug('lessons', slugify(title), id);
+    const pos = await db().prepare('SELECT coalesce(max(position), 0) + 1 p FROM lessons WHERE course_id = ?').bind(id).first<{ p: number }>();
+    const r = await db()
+      .prepare(
+        `INSERT INTO lessons (course_id, slug, title, position, blocks, updated_by, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+      )
+      .bind(id, slug, title, pos!.p, JSON.stringify([{ id: 'b1', type: 'text', md: '' }]), u.cid, now())
+      .first<{ id: number }>();
+    return Astro.redirect(`/admin/lessons/${r!.id}/`);
+  } else if (action === 'move-lesson') {
+    const lid = Number(f.get('lesson'));
+    const dir = String(f.get('dir')) === 'up' ? -1 : 1;
+    const { results } = await db().prepare('SELECT id FROM lessons WHERE course_id = ? ORDER BY position, id').bind(id).all<{ id: number }>();
+    const ids = results.map((r) => r.id);
+    const i = ids.indexOf(lid);
+    const j = i + dir;
+    if (i >= 0 && j >= 0 && j < ids.length) {
+      [ids[i], ids[j]] = [ids[j], ids[i]];
+      await db().batch(ids.map((x, k) => db().prepare('UPDATE lessons SET position = ? WHERE id = ?').bind(k + 1, x)));
+    }
+    return Astro.redirect(`/admin/courses/?c=${id}`);
+  }
+}
+
+const courses = await allCourses();
+const course: Course | undefined = courses.find((c) => c.id === sel);
+const { results: lessons } = course
+  ? await db()
+      .prepare(
+        `SELECT id, slug, title, position, updated_at, published_at,
+          CASE WHEN published_blocks IS NULL THEN 'draft'
+               WHEN published_blocks = blocks AND published_title = title THEN 'published'
+               ELSE 'changed' END AS state
+         FROM lessons WHERE course_id = ? ORDER BY position, id`,
+      )
+      .bind(course.id)
+      .all<{ id: number; slug: string; title: string; updated_at: number; published_at: number | null; state: 'draft' | 'published' | 'changed' }>()
+  : { results: [] };
+const STATE = { draft: 'Draft: not visible to students', published: 'Published', changed: 'Published, with unpublished changes' };
+---
+
+<Base title="Edit courses · Echo Sierra">
+  <AppBar user={u} current="courses" />
+  <div class="app">
+    <header class="page-head wrap">
+      <h1>Edit courses</h1>
+      <p class="lede muted">Courses hold lessons. Each course is for one training, or for everyone. Students only see lessons once they're published.</p>
+    </header>
+    <section class="section wrap grid">
+      <aside class="side">
+        <h2 class="h">Courses</h2>
+        {
+          courses.length ? (
+            <ul class="clist">
+              {courses.map((c) => (
+                <li>
+                  <a href={`/admin/courses/?c=${c.id}`} aria-current={c.id === sel ? 'page' : undefined}>
+                    <span>{c.title}</span>
+                    <span class="data small muted">{c.training || 'Everyone'}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p class="small muted">No courses yet.</p>
+          )
+        }
+        <details class="new" open={courses.length === 0}>
+          <summary class="btn btn-quiet btn-small">+ New course</summary>
+          <form method="post" class="stack">
+            <input type="hidden" name="action" value="create-course" />
+            <label class="field">Title<input name="title" type="text" required placeholder="S1 Theory" /></label>
+            <label class="field">
+              For
+              <select name="training">
+                <option value="">Everyone</option>
+                {TRAININGS.map((t) => <option>{t}</option>)}
+              </select>
+            </label>
+            <label class="field">Short description <span class="hint">(optional)</span><textarea name="summary" rows="2" /></label>
+            <button class="btn btn-primary btn-small" type="submit">Create course</button>
+          </form>
+        </details>
+      </aside>
+
+      <div class="main">
+        {err && <p class="notice error" role="alert">{err}</p>}
+        {Astro.url.searchParams.has('saved') && <p class="notice ok" role="status">Course saved.</p>}
+        {
+          !course ? (
+            <div class="empty"><p>Pick a course on the left, or create a new one.</p></div>
+          ) : (
+            <>
+              <div class="panel">
+                <form method="post" class="cform">
+                  <input type="hidden" name="action" value="save-course" />
+                  <input type="hidden" name="id" value={course.id} />
+                  <label class="field wide">Title<input name="title" type="text" required value={course.title} /></label>
+                  <label class="field">
+                    For
+                    <select name="training">
+                      <option value="">Everyone</option>
+                      {TRAININGS.map((t) => <option selected={course.training === t}>{t}</option>)}
+                    </select>
+                  </label>
+                  <label class="field">Order <span class="hint">(lower first)</span><input name="position" type="number" value={course.position} /></label>
+                  <label class="field wide">Short description<textarea name="summary" rows="2">{course.summary}</textarea></label>
+                  <div class="row wide">
+                    <button class="btn btn-primary btn-small" type="submit">Save course</button>
+                    <a class="small" href={`/learn/${course.slug}/`}>View as a student</a>
+                  </div>
+                </form>
+              </div>
+
+              <div class="lhead">
+                <h2 class="h">Lessons</h2>
+                <form method="post" class="newlesson">
+                  <input type="hidden" name="action" value="create-lesson" />
+                  <input type="hidden" name="id" value={course.id} />
+                  <input name="title" type="text" placeholder="New lesson title" aria-label="New lesson title" />
+                  <button class="btn btn-primary btn-small" type="submit">+ Add lesson</button>
+                </form>
+              </div>
+              {lessons.length === 0 ? (
+                <div class="empty"><p>No lessons yet. Add the first one above.</p></div>
+              ) : (
+                <ol class="llist">
+                  {lessons.map((l, i) => (
+                    <li>
+                      <span class="n data">{i + 1}</span>
+                      <div>
+                        <a href={`/admin/lessons/${l.id}/`}><b>{l.title}</b></a>
+                        <p class="small muted">
+                          <span class={`st ${l.state}`}>{STATE[l.state]}</span> · edited {fmtDate(l.updated_at)}
+                        </p>
+                      </div>
+                      <div class="mv">
+                        {(['up', 'down'] as const).map((d) => (
+                          <form method="post">
+                            <input type="hidden" name="action" value="move-lesson" />
+                            <input type="hidden" name="id" value={course.id} />
+                            <input type="hidden" name="lesson" value={l.id} />
+                            <input type="hidden" name="dir" value={d} />
+                            <button
+                              class="icon"
+                              type="submit"
+                              disabled={(d === 'up' && i === 0) || (d === 'down' && i === lessons.length - 1)}
+                              aria-label={`Move ${l.title} ${d}`}
+                            >
+                              {d === 'up' ? '↑' : '↓'}
+                            </button>
+                          </form>
+                        ))}
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              )}
+              {lessons.length === 0 && (
+                <form method="post" class="del" onsubmit="return confirm('Delete this course?')">
+                  <input type="hidden" name="action" value="delete-course" />
+                  <input type="hidden" name="id" value={course.id} />
+                  <button class="linkish danger small" type="submit">Delete this course</button>
+                </form>
+              )}
+            </>
+          )
+        }
+      </div>
+    </section>
+  </div>
+</Base>
+
+<style>
+  .grid {
+    display: grid;
+    grid-template-columns: 17rem minmax(0, 1fr);
+    gap: clamp(1.5rem, 1rem + 3vw, 3.5rem);
+    align-items: start;
+  }
+  .h {
+    font-size: var(--step-1);
+    margin-bottom: 0.8rem;
+  }
+  .clist {
+    list-style: none;
+    margin: 0 0 1rem;
+    padding: 0;
+    border-top: 1px solid var(--rule);
+  }
+  .clist a {
+    display: grid;
+    gap: 0.1rem;
+    padding: 0.65rem 0.6rem;
+    border-bottom: 1px solid var(--rule);
+    text-decoration: none;
+    font-weight: 600;
+  }
+  .clist a:hover {
+    background: #fff;
+  }
+  .clist a[aria-current='page'] {
+    background: #fff;
+    box-shadow: inset 3px 0 0 var(--magenta);
+  }
+  .new summary {
+    list-style: none;
+    cursor: pointer;
+    display: inline-flex;
+  }
+  .new summary::-webkit-details-marker {
+    display: none;
+  }
+  .stack {
+    display: grid;
+    gap: 0.7rem;
+    margin-top: 0.9rem;
+  }
+  .stack button {
+    justify-self: start;
+  }
+  .main {
+    display: grid;
+    gap: 1.2rem;
+  }
+  .cform {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.9rem;
+  }
+  .wide {
+    grid-column: 1 / -1;
+  }
+  .row {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+  }
+  .lhead {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.8rem;
+    justify-content: space-between;
+    align-items: end;
+    margin-top: 0.8rem;
+  }
+  .lhead .h {
+    margin: 0;
+  }
+  .newlesson {
+    display: flex;
+    gap: 0.5rem;
+  }
+  .newlesson input {
+    width: 16rem;
+  }
+  .llist {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-top: 1.5px solid var(--ink);
+  }
+  .llist li {
+    display: grid;
+    grid-template-columns: 2rem 1fr auto;
+    gap: 0.8rem;
+    align-items: center;
+    padding: 0.8rem 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .llist a {
+    text-decoration: none;
+  }
+  .llist a:hover {
+    color: var(--magenta);
+  }
+  .n {
+    color: var(--ink-3);
+    font-weight: 600;
+  }
+  .st.draft {
+    color: #8a5a00;
+  }
+  .st.published {
+    color: #2f7d4f;
+  }
+  .st.changed {
+    color: var(--magenta);
+  }
+  .mv {
+    display: flex;
+    gap: 0.3rem;
+  }
+  .icon {
+    width: 2rem;
+    height: 2rem;
+    border: 1px solid var(--rule-strong);
+    background: #fff;
+    border-radius: 3px;
+    cursor: pointer;
+    color: var(--ink);
+  }
+  .icon:disabled {
+    opacity: 0.3;
+    cursor: default;
+  }
+  .del {
+    margin-top: 0.5rem;
+  }
+  @media (max-width: 860px) {
+    .grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

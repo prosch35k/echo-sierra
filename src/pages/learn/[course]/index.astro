@@ -1,0 +1,111 @@
+---
+import Base from '../../../layouts/Base.astro';
+import AppBar from '../../../components/AppBar.astro';
+import '../../../styles/app.css';
+import { courseBySlug, lessonsFor } from '../../../server/courses';
+import { canRead } from '../../../server/auth';
+export const prerender = false;
+
+const u = Astro.locals.user;
+if (!u) return Astro.redirect('/login/?next=' + encodeURIComponent(Astro.url.pathname));
+const course = await courseBySlug(Astro.params.course!);
+if (!course || !canRead(u, course.training)) return new Response('Not found', { status: 404 });
+const lessons = await lessonsFor(course.id, u.cid);
+const next = lessons.find((l) => !l.done);
+const done = lessons.filter((l) => l.done).length;
+---
+
+<Base title={`${course.title} · Echo Sierra`}>
+  <AppBar user={u} current="learn" />
+  <div class="app">
+    <header class="page-head wrap">
+      <p class="crumb data"><a href="/learn/">Courses</a> / {course.training || 'For everyone'}</p>
+      <h1>{course.title}</h1>
+      {course.summary && <p class="lede muted">{course.summary}</p>}
+      <div class="head-row">
+        <p class="data muted small">{done} of {lessons.length} lessons done</p>
+        {next && <a class="btn btn-primary btn-small" href={`/learn/${course.slug}/${next.slug}/`}>{done ? 'Continue' : 'Start'}: {next.title}</a>}
+        {u.role === 'staff' && <a class="btn btn-quiet btn-small" href={`/admin/courses/?c=${course.id}`}>Edit course</a>}
+      </div>
+    </header>
+    <section class="section wrap">
+      {
+        lessons.length === 0 ? (
+          <div class="empty"><p>No published lessons yet.</p></div>
+        ) : (
+          <ol class="lessons">
+            {lessons.map((l, i) => (
+              <li class={l.done ? 'done' : ''}>
+                <span class="n data" aria-hidden="true">{l.done ? '✓' : i + 1}</span>
+                <a href={`/learn/${course.slug}/${l.slug}/`}>{l.title}</a>
+                <span class="meta data small">
+                  {l.best !== null && `Quiz best ${l.best}%`}
+                  {l.done ? <span class="ok">Done</span> : ''}
+                </span>
+              </li>
+            ))}
+          </ol>
+        )
+      }
+    </section>
+  </div>
+</Base>
+
+<style>
+  .head-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.8rem 1.2rem;
+    align-items: center;
+    margin-top: 1.4rem;
+  }
+  .lessons {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-width: 52rem;
+    border-top: 1.5px solid var(--ink);
+  }
+  .lessons li {
+    display: grid;
+    grid-template-columns: 2.2rem 1fr auto;
+    gap: 1rem;
+    align-items: center;
+    padding: 0.95rem 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .n {
+    display: grid;
+    place-items: center;
+    width: 1.9rem;
+    height: 1.9rem;
+    border-radius: 50%;
+    border: 1.5px solid var(--rule-strong);
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--ink-2);
+  }
+  .done .n {
+    background: var(--magenta);
+    border-color: var(--magenta);
+    color: #fff;
+  }
+  .lessons a {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: var(--step-0);
+    text-decoration: none;
+  }
+  .lessons a:hover {
+    color: var(--magenta);
+  }
+  .meta {
+    display: flex;
+    gap: 1rem;
+    color: var(--ink-3);
+  }
+  .ok {
+    color: #2f7d4f;
+    font-weight: 600;
+  }
+</style>

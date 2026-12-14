@@ -1,0 +1,270 @@
+---
+import Base from '../layouts/Base.astro';
+import { url } from '../lib';
+import ad from '../data/norrvik/aerodrome.json';
+import positions from '../data/norrvik/positions.json';
+import approaches from '../data/norrvik/procedures/approaches.json';
+import holds from '../data/norrvik/procedures/holdings.json';
+import coord from '../data/norrvik/coordination.json';
+import meta from '../data/norrvik/meta.json';
+import airspace from '../data/norrvik/airspace/norrvik.geojson?raw';
+
+// Data in src/data/norrvik is copied from the norrvik repo's world/ folder.
+const volumes = JSON.parse(airspace).features.map((f: any) => f.properties);
+const order = ['NORRVIK CTR', 'NORRVIK TMA A', 'NORRVIK TMA B', 'NORRVIK TMA C'];
+volumes.sort((a: any, b: any) => order.indexOf(a.name) - order.indexOf(b.name));
+
+const overview = {
+  file: 'overview.svg',
+  title: 'Airspace overview',
+  note: 'The CTR and TMA steps are aligned with the runway. The real Örnsköldsvik TMA cuts the southeast corner, and the ESOS N/F sector line runs over the TMA. All entry and exit points sit on the outer TMA border. Sweden Control holds at the entry points, FL100 and above.',
+};
+const runways = [
+  {
+    rwy: '26',
+    charts: [
+      { file: 'arrivals-26.svg', title: 'Arrivals', note: 'RNAV STARs to final via RNP transitions, at least 35 NM from entry to threshold. Restrictions: FL100 or above at the entry points; BULLE 2500 ft or above, MAX IAS 210 KT.' },
+      { file: 'departures-26.svg', title: 'Departures', note: 'Initial climb 5000 ft, handed to the ESOS sector above the exit. BJORK 1W crosses the ALGEN arrivals on purpose.' },
+      { file: 'ils-26.svg', title: 'ILS', note: 'CAT II. Intercept 2500 ft at KANEL, 3° glide path. Segment minimums and OCA(H) are provisional.' },
+    ],
+  },
+  {
+    rwy: '08',
+    charts: [
+      { file: 'arrivals-08.svg', title: 'Arrivals', note: 'Arrivals from the landing direction fly a parallel leg and join the downwind at the holding fix. SYLTA 2500 ft or above, MAX IAS 210 KT.' },
+      { file: 'departures-08.svg', title: 'Departures', note: 'Initial climb 5000 ft. GRANA 1E and FJALL 1E turn north via NW012, so no departure reverses course.' },
+      { file: 'ils-08.svg', title: 'ILS', note: 'CAT I. Intercept 2500 ft at PALTA, 3° glide path. Segment minimums and OCA(H) are provisional.' },
+    ],
+  },
+];
+const appTypes = [...new Set(approaches.map((a: any) => a.type))];
+---
+
+<Base title="Norrvik (ESNW) · Echo Sierra" description="Draft airspace and procedures for Norrvik, the Echo Sierra training aerodrome west of Örnsköldsvik.">
+  <section class="intro">
+    <div class="wrap">
+      <p class="crumb data"><a href={url('')}>Echo Sierra</a> / Norrvik</p>
+      <div class="head">
+        <h1>Norrvik, a TMA built for training.</h1>
+        <div class="lede-wrap">
+          <p class="lede">
+            ESNW Norrvik is a fictional aerodrome placed in real northern Sweden, west of Örnsköldsvik. It sits under the
+            real SUECIA CTA, borders the real Örnsköldsvik TMA, and hands traffic to the real ESOS sectors above.
+          </p>
+          <p class="status"><span class="tag tag-magenta">Draft v{meta.version}</span> For review by the Sweden training team.</p>
+        </div>
+      </div>
+
+      <dl class="facts">
+        <div><dt>Aerodrome</dt><dd>ESNW Norrvik · {ad.arp.dms}</dd></div>
+        <div><dt>Runway</dt><dd>08/26 · 2500 m · RWY 26 preferred</dd></div>
+        <div><dt>Elevation</dt><dd>{ad.elevation_ft} ft <span class="muted">(provisional)</span></dd></div>
+        <div><dt>Transition altitude</dt><dd>{ad.transition_altitude_ft} ft</dd></div>
+        <div><dt>Magnetic variation</dt><dd>{ad.magnetic_variation}</dd></div>
+        <div><dt>Approaches</dt><dd>{appTypes.join(' · ')}</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="section tables">
+    <div class="wrap two">
+      <div>
+        <h2>Airspace</h2>
+        <table>
+          <thead><tr><th>Volume</th><th>Limits</th><th>Class</th></tr></thead>
+          <tbody>
+            {volumes.map((v: any) => (
+              <tr><td>{v.name}</td><td class="data">{v.lower.text} – {v.upper.text}</td><td>{v.class}</td></tr>
+            ))}
+            <tr><td>SUECIA CTA</td><td class="data">FL95 – FL660</td><td>C</td></tr>
+          </tbody>
+        </table>
+        <p class="muted small">Above the TMA: ESOS N (Sweden Control 132.155) in the west, ESOS F (124.430) in the east. Outside the TMA, class G up to FL95.</p>
+      </div>
+      <div>
+        <h2>Positions</h2>
+        <table>
+          <thead><tr><th>Callsign</th><th>Freq</th><th>Role</th></tr></thead>
+          <tbody>
+            {positions.map((p: any) => (
+              <tr>
+                <td>{p.callsign}{p.id.startsWith('APP') && <span class="data muted"> ({p.id.slice(-1)})</span>}</td>
+                <td class="data">{p.freq}</td>
+                <td class="muted">{p.role ?? (p.owns ? p.owns : p.combines_into ? `Combines into ${p.combines_into}` : '')}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <h3 class="sub">ATIS</h3>
+        <table>
+          <tbody>
+            <tr><td>{ad.atis.name}</td><td class="data">{ad.atis.freq}</td><td class="muted">Broadcast</td></tr>
+          </tbody>
+        </table>
+        <p class="muted small">All frequencies and navaid identifiers are fictional.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="chart-sec">
+    <div class="wrap">
+      <div class="chart-head">
+        <h2>{overview.title}</h2>
+        <p class="muted">{overview.note}</p>
+      </div>
+      <figure>
+        <img src={url(`norrvik/${overview.file}`)} alt="Airspace overview chart for Norrvik" loading="lazy" />
+        <figcaption><a class="data" href={url(`norrvik/${overview.file}`)}>Open full size (SVG)</a></figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="procs" id="procedures" aria-labelledby="procs-title">
+    <div class="wrap">
+      <div class="procs-head">
+        <h2 id="procs-title">Procedures</h2>
+        <div class="rwy-switch" role="tablist" aria-label="Runway">
+          {runways.map((r, i) => (
+            <button type="button" role="tab" id={`tab-${r.rwy}`} aria-controls={`rwy-${r.rwy}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1} data-rwy={r.rwy}>
+              RWY {r.rwy}{i === 0 && <span class="pref">preferred</span>}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {runways.map((r, i) => (
+        <div class="rwy-panel" id={`rwy-${r.rwy}`} role="tabpanel" aria-labelledby={`tab-${r.rwy}`} hidden={i !== 0}>
+          {r.charts.map((c) => (
+            <div class="proc-chart">
+              <div class="chart-head">
+                <h3>{c.title} <span class="data muted">RWY {r.rwy}</span></h3>
+                <p class="muted">{c.note}</p>
+              </div>
+              <figure>
+                <img src={url(`norrvik/${c.file}`)} alt={`${c.title} chart, runway ${r.rwy}, Norrvik`} loading="lazy" />
+                <figcaption><a class="data" href={url(`norrvik/${c.file}`)}>Open full size (SVG)</a></figcaption>
+              </figure>
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <script>
+    // Runway switch: show the charts for one runway. #rwy-08 in the address selects 08.
+    const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>('.rwy-switch [role="tab"]'));
+    const select = (rwy: string, focus = false) => {
+      tabs.forEach((t) => {
+        const on = t.dataset.rwy === rwy;
+        t.setAttribute('aria-selected', String(on));
+        t.tabIndex = on ? 0 : -1;
+        if (on && focus) t.focus();
+        const panel = document.getElementById(`rwy-${t.dataset.rwy}`);
+        if (panel) panel.hidden = !on;
+      });
+    };
+    tabs.forEach((t, i) => {
+      t.addEventListener('click', () => { select(t.dataset.rwy!); history.replaceState(null, '', `#rwy-${t.dataset.rwy}`); });
+      t.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+          const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+          select(next.dataset.rwy!, true);
+        }
+      });
+    });
+    const m = location.hash.match(/^#rwy-(\d\d)$/);
+    if (m) select(m[1]);
+  </script>
+
+  <section class="section tables">
+    <div class="wrap two">
+      <div>
+        <h2>Coordination with ESOS ACC</h2>
+        <p class="muted small">{coord.source}</p>
+        <h3>Departing traffic</h3>
+        <ul>
+          <li>{coord.departing.separation}.</li>
+          <li>Agreed level <span class="data">{coord.departing.agreed_level}</span>. Released for climb when cleared to it.</li>
+          <li>Released for turn {coord.departing.released_for_turn}.</li>
+        </ul>
+        <h3>Arriving traffic</h3>
+        <ul>
+          <li>{coord.arriving.separation}.</li>
+          <li>Agreed level <span class="data">{coord.arriving.agreed_level}</span>. Released {coord.arriving.released.toLowerCase()}.</li>
+        </ul>
+      </div>
+      <div>
+        <h2>Holdings</h2>
+        <table>
+          <thead><tr><th>Fix</th><th>Inbound</th><th>Turns</th><th>Lowest</th><th>Owner</th></tr></thead>
+          <tbody>
+            {holds.map((h: any) => (
+              <tr><td class="data">{h.fix}</td><td class="data">{String(h.inbound).padStart(3, '0')}°</td><td>{h.turns === 'R' ? 'Right' : 'Left'}</td><td class="data">{typeof h.mha === 'number' ? `${h.mha} ft` : h.mha}</td><td>{h.owner}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="section provisional">
+    <div class="wrap">
+      <h2>Still provisional</h2>
+      <ul>
+        {meta.provisional.map((p: string) => <li>{p}.</li>)}
+        <li>The real magnetic variation here is about 8°E; 5°E is a deliberate simplification.</li>
+      </ul>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .intro { padding-block: clamp(2.5rem, 1.5rem + 4vw, 5rem) var(--space-l); border-bottom: 1px solid var(--rule); }
+  .crumb { color: var(--ink-3); margin-bottom: var(--space-l); }
+  .head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-l); align-items: end; }
+  h1 { font-size: var(--step-4); letter-spacing: -0.035em; line-height: 0.98; max-width: 12ch; }
+  .lede-wrap { display: grid; gap: var(--space-m); }
+  .status { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; color: var(--ink-2); font-size: 0.92rem; }
+  .facts { display: grid; grid-template-columns: repeat(3, 1fr); margin: var(--space-l) 0 0; border-top: 1.5px solid var(--ink); }
+  .facts div { padding: 1rem 1rem 1rem 0; border-bottom: 1px solid var(--rule); }
+  dt { font-family: var(--font-data); font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); }
+  dd { margin: 0.25rem 0 0; font-weight: 500; }
+  .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(2rem, 1rem + 4vw, 5rem); }
+  h2 { font-size: var(--step-2); margin-bottom: var(--space-m); }
+  h3 { margin: var(--space-m) 0 0.4rem; font-size: 1.05rem; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+  th { text-align: left; font-family: var(--font-data); font-size: 0.72rem; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); padding: 0 0.75rem 0.5rem 0; border-bottom: 1.5px solid var(--ink); }
+  td { padding: 0.6rem 0.75rem 0.6rem 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  .small { font-size: 0.88rem; margin-top: 0.8rem; }
+  .sub { margin: var(--space-l) 0 0.6rem; font-size: var(--step-1); }
+  ul { padding-left: 1.1rem; display: grid; gap: 0.4rem; margin: 0; }
+  .chart-sec { padding-block: var(--space-l); border-top: 1px solid var(--rule); }
+  .chart-head { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: var(--space-l); align-items: baseline; margin-bottom: var(--space-m); }
+  .chart-head h2 { margin: 0; }
+  figure { margin: 0; }
+  figure img { display: block; width: 100%; height: auto; border: 1px solid var(--rule); box-shadow: 0 1px 2px rgb(12 33 52 / 0.06), 0 18px 36px -24px rgb(12 33 52 / 0.35); background: #fbfcfd; }
+  figcaption { margin-top: 0.6rem; }
+  .procs { padding-block: var(--space-l) var(--space-xl); border-top: 1px solid var(--rule); }
+  .procs-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-m); flex-wrap: wrap;
+    position: sticky; top: 4.25rem; z-index: 5; background: color-mix(in srgb, var(--paper) 92%, transparent);
+    backdrop-filter: blur(8px); padding-block: 0.9rem; margin-bottom: var(--space-m); border-bottom: 1px solid var(--rule); }
+  .procs-head h2 { margin: 0; }
+  .rwy-switch { display: inline-flex; border: 1.5px solid var(--ink); border-radius: 3px; overflow: hidden; }
+  .rwy-switch button { appearance: none; border: 0; background: transparent; color: var(--ink); font: 600 1rem var(--font-display);
+    padding: 0.6rem 1.1rem; min-height: 2.75rem; cursor: pointer; display: inline-flex; align-items: center; gap: 0.5rem;
+    transition: background-color 0.2s var(--ease-out), color 0.2s var(--ease-out); }
+  .rwy-switch button + button { border-left: 1.5px solid var(--ink); }
+  .rwy-switch button:hover { background: var(--paper-2); }
+  .rwy-switch button[aria-selected='true'] { background: var(--ink); color: var(--paper); }
+  .rwy-switch button:focus-visible { outline: 2px solid var(--magenta); outline-offset: -4px; }
+  .pref { font: 500 0.66rem var(--font-data); letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.75; }
+  .proc-chart { padding-block: var(--space-m) var(--space-l); }
+  .proc-chart + .proc-chart { border-top: 1px solid var(--rule); }
+  .proc-chart h3 { font-size: var(--step-2); margin: 0; }
+  .provisional { background: var(--paper-2); border-top: 1px solid var(--rule); }
+  @media (max-width: 860px) {
+    .head, .two, .chart-head { grid-template-columns: 1fr; }
+    .facts { grid-template-columns: 1fr 1fr; }
+  }
+</style>

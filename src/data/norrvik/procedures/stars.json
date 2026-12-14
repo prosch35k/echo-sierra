@@ -1,0 +1,244 @@
+[
+ {
+  "name": "MYREN1W",
+  "runway": "26",
+  "entry": "MYREN",
+  "downwind": "N",
+  "legs": [
+   {
+    "fix": "MYREN",
+    "alt": "FL100A"
+   },
+   {
+    "fix": "NW261"
+   },
+   {
+    "fix": "FIKAN"
+   },
+   {
+    "fix": "NW262"
+   },
+   {
+    "fix": "BULLE",
+    "alt": "2500A",
+    "speed_max": 210
+   },
+   {
+    "fix": "KANEL"
+   }
+  ]
+ },
+ {
+  "name": "FORSA1W",
+  "runway": "26",
+  "entry": "FORSA",
+  "downwind": "N",
+  "legs": [
+   {
+    "fix": "FORSA",
+    "alt": "FL100A"
+   },
+   {
+    "fix": "NW264"
+   },
+   {
+    "fix": "NW263"
+   },
+   {
+    "fix": "FIKAN"
+   },
+   {
+    "fix": "NW262"
+   },
+   {
+    "fix": "BULLE",
+    "alt": "2500A",
+    "speed_max": 210
+   },
+   {
+    "fix": "KANEL"
+   }
+  ],
+  "note": "Joins the downwind at the holding fix instead of the downwind start"
+ },
+ {
+  "name": "ALGEN1W",
+  "runway": "26",
+  "entry": "ALGEN",
+  "downwind": "S",
+  "legs": [
+   {
+    "fix": "ALGEN",
+    "alt": "FL100A"
+   },
+   {
+    "fix": "NW271"
+   },
+   {
+    "fix": "SILLA"
+   },
+   {
+    "fix": "NW272"
+   },
+   {
+    "fix": "BULLE",
+    "alt": "2500A",
+    "speed_max": 210
+   },
+   {
+    "fix": "KANEL"
+   }
+  ]
+ },
+ {
+  "name": "LAVEN1W",
+  "runway": "26",
+  "entry": "LAVEN",
+  "downwind": "S",
+  "legs": [
+   {
+    "fix": "LAVEN",
+    "alt": "FL100A"
+   },
+   {
+    "fix": "NW271"
+   },
+   {
+    "fix": "SILLA"
+   },
+   {
+    "fix": "NW272"
+   },
+   {
+    "fix": "BULLE",
+    "alt": "2500A",
+    "speed_max": 210
+   },
+   {
+    "fix": "KANEL"
+   }
+  ]
+ },
+ {
+  "name": "MYREN1E",
+  "runway": "08",
+  "entry": "MYREN",
+  "downwind": "N",
+  "legs": [
+   {
+    "fix": "MYREN",
+    "alt": "FL100A"
+   },
+   {
+    "fix": "NW065"
+   },
+   {
+    "fix": "LAXEN"
+   },
+   {
+    "fix": "NW062"
+   },
+   {
+    "fix": "SYLTA",
+    "alt": "2500A",
+    "speed_max": 210
+   },
+   {
+    "fix": "PALTA"
+   }
+  ],
+  "note": "Joins the downwind at the holding fix instead of the downwind start"
+ },
+ {
+  "name": "FORSA1E",
+  "runway": "08",
+  "entry": "FORSA",
+  "downwind": "N",
+  "legs": [
+   {
+    "fix": "FORSA",
+    "alt": "FL100A"
+   },
+   {
+    "fix": "NW061"
+   },
+   {
+    "fix": "LAXEN"
+   },
+   {
+    "fix": "NW062"
+   },
+   {
+    "fix": "SYLTA",
+    "alt": "2500A",
+    "speed_max": 210
+   },
+   {
+    "fix": "PALTA"
+   }
+  ]
+ },
+ {
+  "name": "ALGEN1E",
+  "runway": "08",
+  "entry": "ALGEN",
+  "downwind": "S",
+  "legs": [
+   {
+    "fix": "ALGEN",
+    "alt": "FL100A"
+   },
+   {
+    "fix": "NW075"
+   },
+   {
+    "fix": "KNACK"
+   },
+   {
+    "fix": "NW072"
+   },
+   {
+    "fix": "SYLTA",
+    "alt": "2500A",
+    "speed_max": 210
+   },
+   {
+    "fix": "PALTA"
+   }
+  ],
+  "note": "Joins the downwind at the holding fix instead of the downwind start"
+ },
+ {
+  "name": "LAVEN1E",
+  "runway": "08",
+  "entry": "LAVEN",
+  "downwind": "S",
+  "legs": [
+   {
+    "fix": "LAVEN",
+    "alt": "FL100A"
+   },
+   {
+    "fix": "NW074"
+   },
+   {
+    "fix": "NW073"
+   },
+   {
+    "fix": "KNACK"
+   },
+   {
+    "fix": "NW072"
+   },
+   {
+    "fix": "SYLTA",
+    "alt": "2500A",
+    "speed_max": 210
+   },
+   {
+    "fix": "PALTA"
+   }
+  ],
+  "note": "Joins the downwind at the holding fix instead of the downwind start"
+ }
+]

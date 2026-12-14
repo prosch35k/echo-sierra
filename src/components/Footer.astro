@@ -1,0 +1,103 @@
+---
+import Logo from './Logo.astro';
+import { links, url } from '../lib';
+const year = new Date().getFullYear();
+---
+
+<footer class="site-footer">
+  <div class="wrap grid">
+    <div class="brand">
+      <Logo tone="light" />
+      <p>ATC training for Sweden FIR.<br />A VATSIM Scandinavia project.</p>
+      <a class="mail" href={`mailto:${links.email}`}>{links.email}</a>
+    </div>
+
+    <div>
+      <h2 class="col-title">Training</h2>
+      <ul>
+        <li><a href={url('get-started/')}>Get Started</a></li>
+        <li><a href={url('dashboard/')}>Dashboard (prototype)</a></li>
+        <li><a href={url('norrvik/')}>Norrvik airspace (draft)</a></li>
+        <li><a href={links.trainingOverview}>Training overview (wiki)</a></li>
+        <li><a href={links.controlCenter}>Control Center</a></li>
+        <li><a href={links.joinVatsca}>Join VATSIM Scandinavia</a></li>
+      </ul>
+    </div>
+
+    <div>
+      <h2 class="col-title">Community</h2>
+      <ul>
+        <li><a href={links.discord}>Discord</a></li>
+        <li><a href={links.vatsca}>vatsim-scandinavia.org</a></li>
+        <li><a href={links.staff}>VATSCA staff</a></li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="wrap legal">
+    <p>For flight simulation on the VATSIM network only. Not for real-world aviation or navigation.</p>
+    <p class="data">© {year} Echo Sierra</p>
+  </div>
+</footer>
+
+<style>
+  .site-footer {
+    background: var(--night);
+    color: var(--night-ink);
+    padding-block: var(--space-l) var(--space-m);
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr;
+    gap: var(--space-l);
+    padding-bottom: var(--space-l);
+  }
+  .brand p {
+    margin-top: 1rem;
+    color: var(--night-ink-2);
+    font-size: 0.95rem;
+  }
+  .mail {
+    display: inline-block;
+    margin-top: 1rem;
+    font-family: var(--font-data);
+    font-size: 0.85rem;
+  }
+  .col-title {
+    font-family: var(--font-data);
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--night-ink-2);
+    margin-bottom: 0.9rem;
+  }
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.55rem;
+  }
+  a {
+    color: var(--night-ink);
+  }
+  .legal {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+    padding-top: var(--space-m);
+    border-top: 1px solid var(--night-rule);
+    font-size: 0.85rem;
+    color: var(--night-ink-2);
+  }
+  @media (max-width: 720px) {
+    .grid {
+      grid-template-columns: 1fr 1fr;
+    }
+    .brand {
+      grid-column: 1 / -1;
+    }
+  }
+</style>

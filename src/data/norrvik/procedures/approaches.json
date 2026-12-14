@@ -1,0 +1,93 @@
+[
+ {
+  "name": "ILS 26",
+  "runway": "26",
+  "type": "ILS",
+  "nav": "INWE",
+  "cat": "II",
+  "intermediate": "BULLE",
+  "fap": "KANEL",
+  "intercept_alt": 2500,
+  "glide_slope": 3.0,
+  "tch": 50,
+  "missed": "Climb straight ahead to 3000 ft, then direct NWV, hold."
+ },
+ {
+  "name": "RNP 26",
+  "runway": "26",
+  "type": "RNP",
+  "intermediate": "BULLE",
+  "faf": "KANEL",
+  "faf_alt": 2500,
+  "vertical": "LNAV/VNAV, 3.0°",
+  "missed": "Climb straight ahead to 3000 ft, then direct NWV, hold."
+ },
+ {
+  "name": "VOR 26",
+  "runway": "26",
+  "type": "VOR/DME",
+  "nav": "NWV",
+  "faf": "KANEL",
+  "faf_alt": 2500,
+  "missed": "Climb straight ahead to 3000 ft, then direct NWV, hold."
+ },
+ {
+  "name": "SRE 26",
+  "runway": "26",
+  "type": "SRE",
+  "provided_by": "Norrvik Approach (P)",
+  "glide_path": 3.0,
+  "advisory_heights": "each NM from 6 NM, 3.0° path",
+  "missed": "Climb straight ahead to 3000 ft, then as directed."
+ },
+ {
+  "name": "ILS 08",
+  "runway": "08",
+  "type": "ILS",
+  "nav": "INWW",
+  "cat": "I",
+  "intermediate": "SYLTA",
+  "fap": "PALTA",
+  "intercept_alt": 2500,
+  "glide_slope": 3.0,
+  "tch": 50,
+  "missed": "Climb straight ahead to 3000 ft, then direct NWV, hold."
+ },
+ {
+  "name": "RNP 08",
+  "runway": "08",
+  "type": "RNP",
+  "intermediate": "SYLTA",
+  "faf": "PALTA",
+  "faf_alt": 2500,
+  "vertical": "LNAV/VNAV, 3.0°",
+  "missed": "Climb straight ahead to 3000 ft, then direct NWV, hold."
+ },
+ {
+  "name": "VOR 08",
+  "runway": "08",
+  "type": "VOR/DME",
+  "nav": "NWV",
+  "faf": "PALTA",
+  "faf_alt": 2500,
+  "missed": "Climb straight ahead to 3000 ft, then direct NWV, hold."
+ },
+ {
+  "name": "SRE 08",
+  "runway": "08",
+  "type": "SRE",
+  "provided_by": "Norrvik Approach (P)",
+  "glide_path": 3.0,
+  "advisory_heights": "each NM from 6 NM, 3.0° path",
+  "missed": "Climb straight ahead to 3000 ft, then as directed."
+ },
+ {
+  "name": "NDB 26",
+  "runway": "26",
+  "type": "NDB",
+  "nav": "NR",
+  "faf": "NR",
+  "faf_alt": 1600,
+  "missed": "Climb straight ahead to 3000 ft, then direct NWV, hold."
+ }
+]

@@ -1,0 +1,35 @@
+[
+ {
+  "id": "DEL",
+  "callsign": "Norrvik Delivery",
+  "freq": "121.705",
+  "combines_into": "GND"
+ },
+ {
+  "id": "GND",
+  "callsign": "Norrvik Ground",
+  "freq": "121.855",
+  "combines_into": "TWR"
+ },
+ {
+  "id": "TWR",
+  "callsign": "Norrvik Tower",
+  "freq": "118.555",
+  "owns": "NORRVIK CTR",
+  "combines_into": "APP_T"
+ },
+ {
+  "id": "APP_T",
+  "callsign": "Norrvik Approach",
+  "freq": "119.355",
+  "owns": "NORRVIK TMA",
+  "role": "Terminal control (T): the whole TMA, top-down below it when TWR is closed"
+ },
+ {
+  "id": "APP_P",
+  "callsign": "Norrvik Approach",
+  "freq": "125.105",
+  "owns": null,
+  "role": "Delegated tasks from T only, for example final director or SRE approaches. No airspace of its own."
+ }
+]

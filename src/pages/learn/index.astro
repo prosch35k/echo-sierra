@@ -1,0 +1,125 @@
+---
+import Base from '../../layouts/Base.astro';
+import AppBar from '../../components/AppBar.astro';
+import '../../styles/app.css';
+import { coursesFor } from '../../server/courses';
+export const prerender = false;
+
+const u = Astro.locals.user;
+if (!u) return Astro.redirect('/login/?next=' + encodeURIComponent(Astro.url.pathname));
+const courses = await coursesFor(u);
+const student = u.role === 'student';
+---
+
+<Base title="Courses · Echo Sierra">
+  <AppBar user={u} current="learn" />
+  <div class="app">
+    <header class="page-head wrap">
+      <h1>Courses</h1>
+      <p class="lede muted">
+        {
+          student
+            ? u.training
+              ? `Theory and practice for your ${u.training} training. Exercises here are practice: they don't count as sessions with your mentor.`
+              : 'You will see the courses for your training here once training staff have added you to one.'
+            : 'All courses. Students only see the courses for their own training and the ones meant for everyone.'
+        }
+      </p>
+    </header>
+    <section class="section wrap">
+      {
+        courses.length === 0 ? (
+          <div class="empty">
+            {u.role === 'staff' ? (
+              <p>
+                No courses yet. <a href="/admin/courses/">Create the first one</a>.
+              </p>
+            ) : (
+              <p>No courses here yet.</p>
+            )}
+          </div>
+        ) : (
+          <ul class="courses">
+            {courses.map((c) => {
+              const pct = c.lessons ? Math.round((c.done / c.lessons) * 100) : 0;
+              return (
+                <li>
+                  <a class="course" href={`/learn/${c.slug}/`}>
+                    <p class="tagline data">{c.training || 'For everyone'}</p>
+                    <h2>{c.title}</h2>
+                    {c.summary && <p class="muted small">{c.summary}</p>}
+                    <div class="prog" aria-label={`${c.done} of ${c.lessons} lessons done`}>
+                      <span class="bar">
+                        <i style={`width:${pct}%`} />
+                      </span>
+                      <span class="data small muted">
+                        {c.lessons === 0 ? 'No published lessons yet' : `${c.done} / ${c.lessons} lessons`}
+                      </span>
+                    </div>
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        )
+      }
+    </section>
+  </div>
+</Base>
+
+<style>
+  .courses {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr));
+    gap: 1rem;
+  }
+  .course {
+    display: grid;
+    gap: 0.5rem;
+    align-content: start;
+    height: 100%;
+    background: #fff;
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+    padding: 1.3rem 1.4rem 1.2rem;
+    text-decoration: none;
+    transition: border-color 0.2s, transform 0.2s var(--ease-out);
+  }
+  .course:hover {
+    border-color: var(--magenta);
+    transform: translateY(-2px);
+  }
+  .tagline {
+    color: var(--magenta);
+    font-size: var(--step--1);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  h2 {
+    font-size: var(--step-1);
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+  }
+  .prog {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    margin-top: 0.5rem;
+  }
+  .bar {
+    flex: 1;
+    height: 4px;
+    background: var(--paper-2);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .bar i {
+    display: block;
+    height: 100%;
+    background: var(--magenta);
+  }
+</style>

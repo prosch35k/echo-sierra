@@ -1,0 +1,326 @@
+[
+ {
+  "name": "MYREN",
+  "kind": "entry",
+  "lat": 63.792333,
+  "lon": 17.651175,
+  "dms": "634732N 0173904E",
+  "note": "North entry (the bog)",
+  "acc_sector_above": "ESOS N"
+ },
+ {
+  "name": "FORSA",
+  "kind": "entry",
+  "lat": 63.709569,
+  "lon": 18.570251,
+  "dms": "634234N 0183413E",
+  "note": "East entry (the rapids)",
+  "acc_sector_above": "ESOS F"
+ },
+ {
+  "name": "ALGEN",
+  "kind": "entry",
+  "lat": 63.292937,
+  "lon": 17.677597,
+  "dms": "631735N 0174039E",
+  "note": "South entry, main flow from Stockholm (the moose)",
+  "acc_sector_above": "ESOS F"
+ },
+ {
+  "name": "LAVEN",
+  "kind": "entry",
+  "lat": 63.452988,
+  "lon": 17.12326,
+  "dms": "632711N 0170724E",
+  "note": "West entry (the lichen)",
+  "acc_sector_above": "ESOS N"
+ },
+ {
+  "name": "GRANA",
+  "kind": "exit",
+  "lat": 63.806843,
+  "lon": 18.025536,
+  "dms": "634825N 0180132E",
+  "note": "North exit (the spruce)",
+  "acc_sector_above": "ESOS N"
+ },
+ {
+  "name": "FJARD",
+  "kind": "exit",
+  "lat": 63.583758,
+  "lon": 18.567531,
+  "dms": "633502N 0183403E",
+  "note": "East exit (the bay)",
+  "acc_sector_above": "ESOS F"
+ },
+ {
+  "name": "BJORK",
+  "kind": "exit",
+  "lat": 63.307388,
+  "lon": 18.045475,
+  "dms": "631827N 0180244E",
+  "note": "South exit (the birch)",
+  "acc_sector_above": "ESOS F"
+ },
+ {
+  "name": "FJALL",
+  "kind": "exit",
+  "lat": 63.618319,
+  "lon": 17.086495,
+  "dms": "633706N 0170511E",
+  "note": "West exit (the fell)",
+  "acc_sector_above": "ESOS N"
+ },
+ {
+  "name": "KANEL",
+  "kind": "approach",
+  "lat": 63.560727,
+  "lon": 18.132114,
+  "dms": "633339N 0180756E",
+  "note": "FAP ILS 26, 2500 ft",
+  "acc_sector_above": "ESOS F"
+ },
+ {
+  "name": "BULLE",
+  "kind": "approach",
+  "lat": 63.566251,
+  "lon": 18.283496,
+  "dms": "633359N 0181701E",
+  "note": "IF RWY 26",
+  "acc_sector_above": "ESOS F"
+ },
+ {
+  "name": "PALTA",
+  "kind": "approach",
+  "lat": 63.538719,
+  "lon": 17.568104,
+  "dms": "633219N 0173405E",
+  "note": "FAP ILS 08, 2500 ft",
+  "acc_sector_above": "ESOS N"
+ },
+ {
+  "name": "SYLTA",
+  "kind": "approach",
+  "lat": 63.532441,
+  "lon": 17.417018,
+  "dms": "633157N 0172501E",
+  "note": "IF RWY 08",
+  "acc_sector_above": "ESOS N"
+ },
+ {
+  "name": "FIKAN",
+  "kind": "approach",
+  "lat": 63.655992,
+  "lon": 18.004577,
+  "dms": "633922N 0180016E",
+  "note": "RWY 26 north downwind, APP holding",
+  "acc_sector_above": "ESOS F"
+ },
+ {
+  "name": "SILLA",
+  "kind": "approach",
+  "lat": 63.457333,
+  "lon": 18.042338,
+  "dms": "632726N 0180232E",
+  "note": "RWY 26 south downwind, APP holding",
+  "acc_sector_above": "ESOS F"
+ },
+ {
+  "name": "LAXEN",
+  "kind": "approach",
+  "lat": 63.642406,
+  "lon": 17.656411,
+  "dms": "633833N 0173923E",
+  "note": "RWY 08 north downwind, APP holding",
+  "acc_sector_above": "ESOS N"
+ },
+ {
+  "name": "KNACK",
+  "kind": "approach",
+  "lat": 63.443841,
+  "lon": 17.696568,
+  "dms": "632638N 0174148E",
+  "note": "RWY 08 south downwind, APP holding",
+  "acc_sector_above": "ESOS F"
+ },
+ {
+  "name": "NW261",
+  "kind": "rnav",
+  "lat": 63.648832,
+  "lon": 17.818348,
+  "dms": "633856N 0174906E",
+  "note": "RWY 26 north downwind start",
+  "acc_sector_above": "ESOS N"
+ },
+ {
+  "name": "NW262",
+  "kind": "rnav",
+  "lat": 63.665612,
+  "lon": 18.265452,
+  "dms": "633956N 0181556E",
+  "note": "RWY 26 north downwind end",
+  "acc_sector_above": "ESOS F"
+ },
+ {
+  "name": "NW271",
+  "kind": "rnav",
+  "lat": 63.450222,
+  "lon": 17.857391,
+  "dms": "632701N 0175127E",
+  "note": "RWY 26 south downwind start",
+  "acc_sector_above": "ESOS F"
+ },
+ {
+  "name": "NW272",
+  "kind": "rnav",
+  "lat": 63.466887,
+  "lon": 18.301415,
+  "dms": "632801N 0181805E",
+  "note": "RWY 26 south downwind end",
+  "acc_sector_above": "ESOS F"
+ },
+ {
+  "name": "NW061",
+  "kind": "rnav",
+  "lat": 63.649776,
+  "lon": 17.842557,
+  "dms": "633859N 0175033E",
+  "note": "RWY 08 north downwind start",
+  "acc_sector_above": "ESOS N"
+ },
+ {
+  "name": "NW062",
+  "kind": "rnav",
+  "lat": 63.631684,
+  "lon": 17.395971,
+  "dms": "633754N 0172345E",
+  "note": "RWY 08 north downwind end",
+  "acc_sector_above": "ESOS N"
+ },
+ {
+  "name": "NW071",
+  "kind": "rnav",
+  "lat": 63.45116,
+  "lon": 17.881433,
+  "dms": "632704N 0175253E",
+  "note": "RWY 08 south downwind start",
+  "acc_sector_above": "ESOS F"
+ },
+ {
+  "name": "NW072",
+  "kind": "rnav",
+  "lat": 63.433193,
+  "lon": 17.437917,
+  "dms": "632559N 0172617E",
+  "note": "RWY 08 south downwind end",
+  "acc_sector_above": "ESOS N"
+ },
+ {
+  "name": "NW264",
+  "kind": "rnav",
+  "lat": 63.749749,
+  "lon": 18.28771,
+  "dms": "634459N 0181716E",
+  "note": "RWY 26 FORSA arrivals, start of the westbound parallel leg",
+  "acc_sector_above": "ESOS F"
+ },
+ {
+  "name": "NW263",
+  "kind": "rnav",
+  "lat": 63.738762,
+  "lon": 17.988688,
+  "dms": "634420N 0175919E",
+  "note": "RWY 26 FORSA arrivals, turn onto the downwind at FIKAN",
+  "acc_sector_above": "ESOS N"
+ },
+ {
+  "name": "NW074",
+  "kind": "rnav",
+  "lat": 63.348928,
+  "lon": 17.418394,
+  "dms": "632056N 0172506E",
+  "note": "RWY 08 LAVEN arrivals, start of the eastbound parallel leg",
+  "acc_sector_above": "ESOS N"
+ },
+ {
+  "name": "NW073",
+  "kind": "rnav",
+  "lat": 63.361101,
+  "lon": 17.713135,
+  "dms": "632140N 0174247E",
+  "note": "RWY 08 LAVEN arrivals, turn onto the downwind at KNACK",
+  "acc_sector_above": "ESOS F"
+ },
+ {
+  "name": "NW065",
+  "kind": "rnav",
+  "lat": 63.723525,
+  "lon": 17.80917,
+  "dms": "634325N 0174833E",
+  "note": "RWY 08 MYREN arrivals, turn onto the downwind at LAXEN",
+  "acc_sector_above": "ESOS N"
+ },
+ {
+  "name": "NW075",
+  "kind": "rnav",
+  "lat": 63.375956,
+  "lon": 17.87743,
+  "dms": "632233N 0175239E",
+  "note": "RWY 08 ALGEN arrivals, turn onto the downwind at KNACK",
+  "acc_sector_above": "ESOS F"
+ },
+ {
+  "name": "NW211",
+  "kind": "rnav",
+  "lat": 63.543871,
+  "lon": 17.695105,
+  "dms": "633238N 0174142E",
+  "note": "SID waypoint",
+  "acc_sector_above": "ESOS N"
+ },
+ {
+  "name": "NW011",
+  "kind": "rnav",
+  "lat": 63.555962,
+  "lon": 18.004961,
+  "dms": "633321N 0180018E",
+  "note": "SID waypoint",
+  "acc_sector_above": "ESOS F"
+ },
+ {
+  "name": "NW212",
+  "kind": "rnav",
+  "lat": 63.453861,
+  "lon": 17.533317,
+  "dms": "632714N 0173200E",
+  "note": "SID waypoint",
+  "acc_sector_above": "ESOS N"
+ },
+ {
+  "name": "NW213",
+  "kind": "rnav",
+  "lat": 63.637372,
+  "lon": 17.532675,
+  "dms": "633815N 0173158E",
+  "note": "SID waypoint",
+  "acc_sector_above": "ESOS N"
+ },
+ {
+  "name": "NW214",
+  "kind": "rnav",
+  "lat": 63.710123,
+  "lon": 17.89362,
+  "dms": "634236N 0175337E",
+  "note": "SID waypoint",
+  "acc_sector_above": "ESOS N"
+ },
+ {
+  "name": "NW012",
+  "kind": "rnav",
+  "lat": 63.639191,
+  "lon": 18.00123,
+  "dms": "633821N 0180004E",
+  "note": "SID waypoint",
+  "acc_sector_above": "ESOS F"
+ }
+]

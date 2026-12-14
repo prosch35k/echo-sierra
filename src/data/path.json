@@ -1,0 +1,59 @@
+{
+  "_note": "The Sweden FIR training path. Each stop links to its page in the VATSCA wiki, which stays the source of truth.",
+  "wiki": "https://wiki.vatsim-scandinavia.org/books/training-in-sweden/page/",
+  "stops": [
+    {
+      "code": "S1",
+      "kind": "rating",
+      "title": "Delivery & Ground",
+      "where": "Trained at ESGG",
+      "requires": "Membership and a training request",
+      "page": "s1-rating"
+    },
+    {
+      "code": "S2",
+      "kind": "rating",
+      "title": "Tower",
+      "where": "ESGG, then ESMS and ESSB online",
+      "requires": "30 online hours on S1",
+      "page": "s2-rating"
+    },
+    {
+      "code": "Endorsements",
+      "kind": "group",
+      "title": "Four endorsements, in any order",
+      "where": "All four before S3",
+      "requires": "S2 rating",
+      "items": [
+        { "code": "T2 AFIS", "title": "Flight information at uncontrolled aerodromes", "page": "t2-afis-yex" },
+        { "code": "T1 ESSA TWR", "title": "All aerodrome positions at Arlanda", "page": "t1-essa-twr" },
+        { "code": "T2 APS", "title": "Tower with approach at regional airports", "page": "t2-aps" },
+        { "code": "T2 MIL", "title": "Military procedures, after T2 APS", "page": "t2-mil" }
+      ]
+    },
+    {
+      "code": "S3",
+      "kind": "rating",
+      "title": "Approach",
+      "where": "Checkout on ESGG, ESMS or ESSB APP",
+      "requires": "30 online hours on S2",
+      "page": "s3-rating"
+    },
+    {
+      "code": "T1 ESSA APP",
+      "kind": "endorsement",
+      "title": "Stockholm Approach",
+      "where": "Arrivals and departures in Stockholm TMA",
+      "requires": "S3 and all four endorsements",
+      "page": "t1-essa-app"
+    },
+    {
+      "code": "C1",
+      "kind": "rating",
+      "title": "Enroute",
+      "where": "Checkout on Sweden Control, ESOS_1_CTR",
+      "requires": "50 online hours on S3",
+      "page": "c1-rating"
+    }
+  ]
+}

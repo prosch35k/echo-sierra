@@ -1,0 +1,42 @@
+[
+ {
+  "ident": "NWV",
+  "name": "NORRVIK",
+  "type": "VOR/DME",
+  "freq": "115.250",
+  "lat": 63.557476,
+  "lon": 17.85,
+  "dms": "633327N 0175100E"
+ },
+ {
+  "ident": "NR",
+  "name": "NORRVIK EAST",
+  "type": "NDB (locator)",
+  "freq": "382",
+  "lat": 63.556665,
+  "lon": 18.023523,
+  "dms": "633324N 0180125E"
+ },
+ {
+  "ident": "INWE",
+  "name": "ILS 26",
+  "type": "ILS/DME",
+  "freq": "110.300",
+  "course_mag": 260,
+  "cat": "II",
+  "lat": 63.54902,
+  "lon": 17.824954,
+  "dms": "633256N 0174930E"
+ },
+ {
+  "ident": "INWW",
+  "name": "ILS 08",
+  "type": "ILS/DME",
+  "freq": "109.700",
+  "course_mag": 80,
+  "cat": "I",
+  "lat": 63.550975,
+  "lon": 17.875047,
+  "dms": "633304N 0175230E"
+ }
+]

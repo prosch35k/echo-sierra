@@ -1,0 +1,57 @@
+---
+// Line icons drawn for Echo Sierra: one stroke weight, chart-style.
+interface Props { name: string }
+const { name } = Astro.props;
+---
+
+<svg class="icon" viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+  {name === 'browser' && (
+    <>
+      <rect x="5" y="9" width="38" height="30" rx="2" />
+      <path d="M5 16h38" />
+      <circle cx="10" cy="12.5" r="0.9" fill="currentColor" />
+      <circle cx="14" cy="12.5" r="0.9" fill="currentColor" />
+      <circle cx="24" cy="28" r="7" stroke-dasharray="1.5 2.5" />
+      <path d="M21 31l6-6" class="accent" />
+      <path d="M27 25l-3 0.6M27 25l-0.6 3" class="accent" />
+    </>
+  )}
+  {name === 'traffic' && (
+    <>
+      <path d="M8 34 C16 34 18 18 30 16" stroke-dasharray="3 3" />
+      <path d="M34 14 L25 11 L27 14.5 L25 18 Z" class="accent fill" />
+      <path d="M36 26c2 1.5 2 6.5 0 8M40 23c3.5 3 3.5 11 0 14" />
+      <circle cx="8" cy="34" r="2" />
+    </>
+  )}
+  {name === 'aerodrome' && (
+    <>
+      <circle cx="24" cy="24" r="17" />
+      <rect x="11" y="22" width="26" height="4" rx="0.5" transform="rotate(-20 24 24)" class="accent fill" />
+      <path d="M24 7v4M24 37v4M7 24h4M37 24h4" />
+    </>
+  )}
+  {name === 'replay' && (
+    <>
+      <path d="M10 24a14 14 0 1 0 4.1-9.9" />
+      <path d="M13 8v6.5h6.5" />
+      <path d="M24 16v8l5 3" />
+      <path d="M31 10l3-4 3 4" class="accent" />
+    </>
+  )}
+</svg>
+
+<style>
+  .icon {
+    width: 2.75rem;
+    height: 2.75rem;
+    color: var(--ink);
+  }
+  .accent {
+    stroke: var(--magenta);
+  }
+  .accent.fill {
+    fill: var(--magenta);
+    stroke: var(--magenta);
+  }
+</style>

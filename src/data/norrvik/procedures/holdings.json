@@ -1,0 +1,74 @@
+[
+ {
+  "fix": "MYREN",
+  "inbound": 155,
+  "turns": "R",
+  "leg_min": 1.0,
+  "mha": "FL100",
+  "owner": "ACC"
+ },
+ {
+  "fix": "FORSA",
+  "inbound": 240,
+  "turns": "R",
+  "leg_min": 1.0,
+  "mha": "FL100",
+  "owner": "ACC"
+ },
+ {
+  "fix": "ALGEN",
+  "inbound": 10,
+  "turns": "R",
+  "leg_min": 1.0,
+  "mha": "FL100",
+  "owner": "ACC"
+ },
+ {
+  "fix": "LAVEN",
+  "inbound": 70,
+  "turns": "R",
+  "leg_min": 1.0,
+  "mha": "FL100",
+  "owner": "ACC"
+ },
+ {
+  "fix": "FIKAN",
+  "inbound": 80,
+  "turns": "R",
+  "leg_min": 1.0,
+  "mha": 3000,
+  "owner": "APP"
+ },
+ {
+  "fix": "SILLA",
+  "inbound": 80,
+  "turns": "L",
+  "leg_min": 1.0,
+  "mha": 3000,
+  "owner": "APP"
+ },
+ {
+  "fix": "LAXEN",
+  "inbound": 260,
+  "turns": "L",
+  "leg_min": 1.0,
+  "mha": 3000,
+  "owner": "APP"
+ },
+ {
+  "fix": "KNACK",
+  "inbound": 260,
+  "turns": "R",
+  "leg_min": 1.0,
+  "mha": 3000,
+  "owner": "APP"
+ },
+ {
+  "fix": "NWV",
+  "inbound": 80,
+  "turns": "R",
+  "leg_min": 1.0,
+  "mha": 3000,
+  "owner": "APP"
+ }
+]

@@ -1,0 +1,187 @@
+---
+import Logo from './Logo.astro';
+import { url } from '../lib';
+
+const nav = [
+  { href: 'simulator', label: 'Simulator' },
+  { href: 'training', label: 'Training' },
+  { href: 'how-it-works', label: 'How it works' },
+  { href: 'about', label: 'About us' },
+  { href: 'faq', label: 'FAQ' },
+];
+const home = url('');
+---
+
+<header class="site-header">
+  <div class="wrap bar">
+    <a class="home" href={home} aria-label="Echo Sierra, home"><Logo /></a>
+
+    <nav aria-label="Main">
+      <ul class="links">
+        {nav.map((n) => <li><a href={`${home}#${n.href}`}>{n.label}</a></li>)}
+      </ul>
+    </nav>
+
+    <div class="actions">
+      <span class="vatsca">A VATSIM Scandinavia project</span>
+      <a class="dash-link" href={url('learn/')}>Courses</a>
+      <a class="btn btn-primary btn-small" href={url('get-started/')}>Get Started</a>
+      <details class="menu">
+        <summary aria-label="Menu">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16M4 16h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+        </summary>
+        <ul>
+          {nav.map((n) => <li><a href={`${home}#${n.href}`}>{n.label}</a></li>)}
+          <li><a href={url('learn/')}>Courses</a></li>
+        </ul>
+      </details>
+    </div>
+  </div>
+</header>
+
+<script>
+  // Close the mobile menu after picking a link.
+  document.querySelectorAll<HTMLDetailsElement>('.menu').forEach((menu) => {
+    menu.addEventListener('click', (e) => {
+      if ((e.target as HTMLElement).closest('a')) menu.open = false;
+    });
+  });
+</script>
+
+<style>
+  .dash-link {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 0.95rem;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .dash-link:hover {
+    color: var(--magenta);
+  }
+  @media (max-width: 720px) {
+    .dash-link {
+      display: none;
+    }
+  }
+  .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: color-mix(in srgb, var(--paper) 88%, transparent);
+    backdrop-filter: saturate(1.4) blur(10px);
+    -webkit-backdrop-filter: saturate(1.4) blur(10px);
+    border-bottom: 1px solid var(--rule);
+  }
+  .bar {
+    display: flex;
+    align-items: center;
+    gap: 2rem;
+    min-height: 4.25rem;
+  }
+  .home {
+    text-decoration: none;
+  }
+  nav {
+    flex: 1;
+  }
+  .links {
+    display: flex;
+    gap: 1.6rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .links a {
+    text-decoration: none;
+    font-size: 0.95rem;
+    color: var(--ink-2);
+    padding-block: 0.4rem;
+    border-bottom: 1.5px solid transparent;
+    transition: color 0.2s var(--ease-out), border-color 0.2s var(--ease-out);
+  }
+  .links a:hover {
+    color: var(--ink);
+    border-color: var(--magenta);
+  }
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+  }
+  .vatsca {
+    font-family: var(--font-data);
+    font-size: 0.7rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .btn-small {
+    min-height: 2.5rem;
+    padding: 0 1.05rem;
+    font-size: 0.95rem;
+  }
+  .menu {
+    display: none;
+    position: relative;
+  }
+  .menu summary {
+    list-style: none;
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border: 1px solid var(--rule-strong);
+    border-radius: 3px;
+    cursor: pointer;
+  }
+  .menu summary::-webkit-details-marker {
+    display: none;
+  }
+  .menu summary svg {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+  .menu ul {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 0.5rem);
+    min-width: 13rem;
+    list-style: none;
+    margin: 0;
+    padding: 0.5rem;
+    background: var(--paper);
+    border: 1px solid var(--rule-strong);
+    border-radius: 3px;
+    box-shadow: 0 12px 32px -12px rgb(12 33 52 / 0.35);
+  }
+  .menu a {
+    display: block;
+    padding: 0.7rem 0.75rem;
+    text-decoration: none;
+    border-radius: 2px;
+  }
+  .menu a:hover {
+    background: var(--paper-2);
+  }
+
+  @media (max-width: 1080px) {
+    .vatsca {
+      display: none;
+    }
+  }
+  @media (max-width: 860px) {
+    nav {
+      display: none;
+    }
+    .bar {
+      justify-content: space-between;
+    }
+    .menu {
+      display: block;
+    }
+    .actions {
+      gap: 0.6rem;
+    }
+  }
+</style>

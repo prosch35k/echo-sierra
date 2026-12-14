@@ -1,0 +1,120 @@
+/**
+ * Database (Cloudflare D1, which is SQLite).
+ *
+ * The schema is created and upgraded by the site itself on the first request after a
+ * deploy, so nobody has to run database commands by hand. To change it, add a new
+ * entry at the end of MIGRATIONS; never edit one that has already run.
+ */
+import { env } from 'cloudflare:workers';
+
+export const db = () => env.DB;
+
+const MIGRATIONS: string[] = [
+  // 1: people, logins, courses, lessons, progress
+  `
+  CREATE TABLE users (
+    cid INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    rating TEXT NOT NULL DEFAULT '',
+    role TEXT NOT NULL DEFAULT 'student' CHECK (role IN ('student', 'mentor', 'staff')),
+    training TEXT,
+    created_at INTEGER NOT NULL,
+    last_seen INTEGER NOT NULL
+  );
+  CREATE TABLE sessions (
+    id TEXT PRIMARY KEY,
+    cid INTEGER NOT NULL REFERENCES users(cid) ON DELETE CASCADE,
+    expires_at INTEGER NOT NULL
+  );
+  CREATE INDEX sessions_cid ON sessions(cid);
+  CREATE TABLE oauth_states (
+    state TEXT PRIMARY KEY,
+    next TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE courses (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    slug TEXT NOT NULL UNIQUE,
+    title TEXT NOT NULL,
+    training TEXT NOT NULL DEFAULT '',
+    summary TEXT NOT NULL DEFAULT '',
+    position INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE lessons (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    course_id INTEGER NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+    slug TEXT NOT NULL,
+    title TEXT NOT NULL,
+    position INTEGER NOT NULL DEFAULT 0,
+    blocks TEXT NOT NULL DEFAULT '[]',
+    published_title TEXT,
+    published_blocks TEXT,
+    updated_by INTEGER,
+    updated_at INTEGER NOT NULL,
+    published_at INTEGER,
+    UNIQUE (course_id, slug)
+  );
+  CREATE TABLE revisions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    lesson_id INTEGER NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    blocks TEXT NOT NULL,
+    cid INTEGER,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX revisions_lesson ON revisions(lesson_id, created_at);
+  CREATE TABLE progress (
+    cid INTEGER NOT NULL REFERENCES users(cid) ON DELETE CASCADE,
+    lesson_id INTEGER NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
+    completed_at INTEGER NOT NULL,
+    PRIMARY KEY (cid, lesson_id)
+  );
+  CREATE TABLE quiz_attempts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    cid INTEGER NOT NULL REFERENCES users(cid) ON DELETE CASCADE,
+    lesson_id INTEGER NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
+    block_id TEXT NOT NULL,
+    score INTEGER NOT NULL,
+    total INTEGER NOT NULL,
+    answers TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX quiz_attempts_user ON quiz_attempts(cid, lesson_id);
+  CREATE TABLE media (
+    key TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    type TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    cid INTEGER,
+    created_at INTEGER NOT NULL
+  );
+  `,
+];
+
+let ready: Promise<void> | null = null;
+
+/** Create or upgrade the schema once per running instance. */
+export function ensureSchema() {
+  ready ??= (async () => {
+    const d = db();
+    await d.exec('CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL)');
+    const row = await d.prepare('SELECT max(version) v FROM schema_version').first<{ v: number | null }>();
+    let v = row?.v ?? 0;
+    while (v < MIGRATIONS.length) {
+      const stmts = MIGRATIONS[v]
+        .split(';')
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .map((s) => d.prepare(s));
+      await d.batch([...stmts, d.prepare('INSERT INTO schema_version (version) VALUES (?)').bind(v + 1)]);
+      v++;
+    }
+  })().catch((e) => {
+    ready = null; // try again on the next request
+    throw e;
+  });
+  return ready;
+}
+
+export const now = () => Math.floor(Date.now() / 1000);

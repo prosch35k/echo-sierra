@@ -1,0 +1,189 @@
+---
+import Base from '../../../layouts/Base.astro';
+import AppBar from '../../../components/AppBar.astro';
+import '../../../styles/app.css';
+import { courseBySlug, lessonBySlug, lessonsFor } from '../../../server/courses';
+import { canRead } from '../../../server/auth';
+import { parseBlocks, quizForStudent, renderBlocks } from '../../../server/blocks';
+import { db } from '../../../server/db';
+export const prerender = false;
+
+const u = Astro.locals.user;
+if (!u) return Astro.redirect('/login/?next=' + encodeURIComponent(Astro.url.pathname));
+const course = await courseBySlug(Astro.params.course!);
+if (!course || !canRead(u, course.training)) return new Response('Not found', { status: 404 });
+const lesson = await lessonBySlug(course.id, Astro.params.lesson!);
+
+// Staff can preview the unpublished draft with ?draft
+const draft = u.role === 'staff' && Astro.url.searchParams.has('draft');
+if (!lesson || (!draft && lesson.published_blocks === null)) return new Response('Not found', { status: 404 });
+
+const title = draft ? lesson.title : (lesson.published_title ?? lesson.title);
+const blocks = parseBlocks(draft ? lesson.blocks : lesson.published_blocks);
+const html = renderBlocks(blocks, { simBase: '/sim/', mediaBase: '/media/' });
+const quizzes = blocks.filter((b) => b.type === 'quiz').map((b) => quizForStudent(b as any));
+
+const all = await lessonsFor(course.id, u.cid);
+const i = all.findIndex((l) => l.id === lesson.id);
+const prev = i > 0 ? all[i - 1] : null;
+const next = i >= 0 && i < all.length - 1 ? all[i + 1] : null;
+const done = Boolean(all[i]?.done);
+
+// Each quiz's latest attempt, so students see their last answers when they come back.
+const { results: attempts } = await db()
+  .prepare(
+    `SELECT block_id, answers, score, total FROM quiz_attempts WHERE id IN
+      (SELECT max(id) FROM quiz_attempts WHERE cid = ? AND lesson_id = ? GROUP BY block_id)`,
+  )
+  .bind(u.cid, lesson.id)
+  .all<{ block_id: string; answers: string; score: number; total: number }>();
+const last = Object.fromEntries(attempts.map((a) => [a.block_id, { answers: JSON.parse(a.answers), score: a.score, total: a.total }]));
+---
+
+<Base title={`${title} · ${course.title}`}>
+  <AppBar user={u} current="learn" />
+  <div class="app">
+    {
+      draft && (
+        <div class="draftbar">
+          <div class="wrap">
+            Preview of the draft. Students still see the published version. <a href={`/admin/lessons/${lesson.id}/`}>Back to the editor</a>
+          </div>
+        </div>
+      )
+    }
+    <header class="page-head wrap">
+      <p class="crumb data">
+        <a href="/learn/">Courses</a> / <a href={`/learn/${course.slug}/`}>{course.title}</a>
+        {i >= 0 && ` / Lesson ${i + 1} of ${all.length}`}
+      </p>
+      <h1>{title}</h1>
+    </header>
+    <article class="section wrap">
+      <div class="lesson-body" set:html={html} />
+
+      <footer class="lesson-foot">
+        <button type="button" class={`btn btn-small ${done ? 'btn-quiet' : 'btn-primary'}`} id="done" data-done={done ? '1' : '0'} data-lesson={lesson.id}>
+          {done ? '✓ Done (undo)' : 'Mark lesson as done'}
+        </button>
+        <nav class="pn" aria-label="Lessons">
+          {prev && <a href={`/learn/${course.slug}/${prev.slug}/`}>← {prev.title}</a>}
+          {next && <a href={`/learn/${course.slug}/${next.slug}/`}>{next.title} →</a>}
+          {!next && <a href={`/learn/${course.slug}/`}>Back to the course</a>}
+        </nav>
+      </footer>
+    </article>
+  </div>
+  <script type="application/json" id="quiz-data" set:html={JSON.stringify({ lesson: lesson.id, quizzes, last, draft }).replace(/</g, '\\u003c')} />
+</Base>
+
+<script>
+  type Q = { q: string; options: string[] };
+  type Quiz = { id: string; title: string; questions: Q[] };
+  type Result = { score: number; total: number; results: { correct: number; chosen: number | null; explain: string }[] };
+  const data = JSON.parse(document.getElementById('quiz-data')!.textContent!) as {
+    lesson: number;
+    quizzes: Quiz[];
+    last: Record<string, { answers: (number | null)[] }>;
+    draft: boolean;
+  };
+  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+
+  async function post(url: string, body: unknown) {
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (!r.ok) throw new Error((await r.text()) || 'Something went wrong');
+    return r.json();
+  }
+
+  for (const quiz of data.quizzes) {
+    const root = document.querySelector<HTMLElement>(`[data-quiz="${CSS.escape(quiz.id)}"]`);
+    if (!root) continue;
+    const render = (picked: (number | null)[] = [], res?: Result) => {
+      root.innerHTML =
+        `<p class="b-k">Quiz</p><h3>${esc(quiz.title || 'Check your understanding')}</h3><p class="small muted">${quiz.questions.length} question${quiz.questions.length === 1 ? '' : 's'}. Practice only: retake it as often as you like.</p>` +
+        quiz.questions
+          .map((q, qi) => {
+            const r = res?.results[qi];
+            return `<fieldset class="quiz-q"><legend><span class="n">${qi + 1}.</span>${esc(q.q)}</legend>${q.options
+              .map((o, oi) => {
+                const cls = r ? (oi === r.correct ? ' right' : oi === r.chosen ? ' wrong' : '') : '';
+                return `<label class="quiz-opt${cls}"><input type="radio" name="${esc(quiz.id)}-${qi}" value="${oi}"${picked[qi] === oi ? ' checked' : ''}${res ? ' disabled' : ''}><span>${esc(o)}</span></label>`;
+              })
+              .join('')}${r?.explain ? `<p class="quiz-explain">${esc(r.explain)}</p>` : ''}</fieldset>`;
+          })
+          .join('') +
+        `<div class="quiz-foot">${
+          res
+            ? `<span class="quiz-score">${res.score} of ${res.total} correct</span><button type="button" class="btn btn-quiet btn-small" data-retry>Try again</button>`
+            : `<button type="button" class="btn btn-primary btn-small" data-check>Check answers</button><span class="small muted" data-msg></span>`
+        }</div>`;
+      root.querySelector('[data-retry]')?.addEventListener('click', () => render());
+      root.querySelector('[data-check]')?.addEventListener('click', async () => {
+        const answers = quiz.questions.map((_, qi) => {
+          const el = root.querySelector<HTMLInputElement>(`input[name="${CSS.escape(quiz.id + '-' + qi)}"]:checked`);
+          return el ? Number(el.value) : null;
+        });
+        const msg = root.querySelector<HTMLElement>('[data-msg]')!;
+        if (answers.some((a) => a === null)) {
+          msg.textContent = 'Answer every question first.';
+          return;
+        }
+        try {
+          const r = (await post('/api/learn/quiz', { lesson: data.lesson, block: quiz.id, answers, draft: data.draft })) as Result;
+          render(answers, r);
+        } catch (e) {
+          msg.textContent = (e as Error).message;
+        }
+      });
+    };
+    render(data.last[quiz.id]?.answers ?? []);
+  }
+
+  const btn = document.getElementById('done') as HTMLButtonElement;
+  btn.addEventListener('click', async () => {
+    const done = btn.dataset.done !== '1';
+    btn.disabled = true;
+    try {
+      await post('/api/learn/complete', { lesson: Number(btn.dataset.lesson), done });
+      btn.dataset.done = done ? '1' : '0';
+      btn.textContent = done ? '✓ Done (undo)' : 'Mark lesson as done';
+      btn.classList.toggle('btn-primary', !done);
+      btn.classList.toggle('btn-quiet', done);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+</script>
+
+<style>
+  .draftbar {
+    background: #fff4dc;
+    border-bottom: 1px solid #d9a441;
+    font-size: var(--step--1);
+    padding-block: 0.6rem;
+  }
+  .lesson-foot {
+    max-width: 52rem;
+    margin-top: var(--space-l);
+    padding-top: 1.4rem;
+    border-top: 1.5px solid var(--ink);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem 2rem;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .pn {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.5rem;
+    font-family: var(--font-display);
+    font-weight: 600;
+  }
+  .pn a {
+    text-decoration: none;
+  }
+  .pn a:hover {
+    color: var(--magenta);
+  }
+</style>

@@ -1,0 +1,15 @@
+{
+ "unit": "ESOS ACC (Sweden Control)",
+ "source": "VATSIM Scandinavia, GEN 5.2 Coordination between ESOS ACC and other TWR/APP units",
+ "departing": {
+  "separation": "Minimum 5 NM, constant or increasing, surveillance separation before transfer to ESOS ACC",
+  "agreed_level": "FL90",
+  "released_for_climb": "When cleared to the agreed level",
+  "released_for_turn": "±45° when passing 5000 ft"
+ },
+ "arriving": {
+  "separation": "Minimum 5 NM, constant or increasing, surveillance separation before transfer to APP",
+  "agreed_level": "FL100",
+  "released": "For further descent, turn (±45°) and speed control when passing 20 NM from the TMA border"
+ }
+}

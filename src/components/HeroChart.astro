@@ -1,0 +1,306 @@
+---
+// An approach chart for a fictional training aerodrome, drawn in code.
+// Fix names are invented (fika, cinnamon, bun, moose, herring) and the
+// frequencies are fictional. Nothing here describes a real place.
+const approach = 'M452 118 L540 236 L540 330 Q540 400 500 400 L372 400';
+---
+
+<figure class="chart" aria-labelledby="chart-caption">
+  <svg viewBox="0 0 600 680" role="img" aria-labelledby="chart-title chart-desc">
+    <title id="chart-title">Approach chart, RNP Z runway 26, Echo Sierra Training Field</title>
+    <desc id="chart-desc">
+      A fictional aerodrome on the coast with one runway, 08/26. An arrival route runs from fix FIKAN
+      via KANEL and BULLE, where there is a holding pattern, to the final approach fix ALGEN and the runway.
+      A departure route leaves runway 26 and turns north towards SILLA.
+    </desc>
+
+    <defs>
+      <clipPath id="plan"><rect x="9" y="72" width="582" height="550" /></clipPath>
+      <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <line x1="0" y1="0" x2="0" y2="6" stroke="var(--water-line)" stroke-width="0.8" opacity="0.55" />
+      </pattern>
+      <path id="app-path" d={approach} />
+    </defs>
+
+    <!-- Paper -->
+    <rect x="8" y="8" width="584" height="664" fill="#fbfcfd" />
+
+    <!-- Title block -->
+    <g class="t-block">
+      <text x="22" y="34" class="t-strong">ESZZ</text>
+      <text x="74" y="34" class="t-mid">ECHO SIERRA TRAINING FIELD</text>
+      <text x="578" y="34" class="t-strong" text-anchor="end">RNP Z RWY 26</text>
+      <text x="22" y="56" class="t-small">ATIS 127.180   TWR 118.505   APP 119.800</text>
+      <text x="578" y="56" class="t-small" text-anchor="end">ELEV 112 FT   TA 5000</text>
+      <line x1="8" y1="44" x2="592" y2="44" class="rule-thin" />
+      <line x1="8" y1="72" x2="592" y2="72" class="rule" />
+    </g>
+
+    <!-- Plan view -->
+    <g clip-path="url(#plan)">
+      <!-- Coast and skerries -->
+      <path class="water" d="M8 72 H150 C138 120 168 150 150 196 C134 236 172 262 158 300 C146 336 128 352 150 392 C170 430 132 470 146 516 C156 552 128 586 140 622 H8 Z" />
+      <path class="water" d="M184 150 c10 -6 22 -2 22 8 c0 10 -14 14 -22 8 c-6 -4 -6 -12 0 -16 Z" />
+      <path class="water" d="M176 238 c6 -3 14 0 13 6 c-1 6 -10 8 -14 4 c-3 -3 -3 -8 1 -10 Z" />
+      <path class="water" d="M188 470 c9 -5 20 -1 19 7 c-1 8 -13 11 -19 6 c-5 -4 -5 -10 0 -13 Z" />
+      <path class="water" d="M170 548 c5 -3 12 0 11 5 c-1 5 -8 6 -11 3 c-3 -2 -3 -6 0 -8 Z" />
+      <!-- Lake -->
+      <path class="water" d="M392 520 C420 500 470 506 482 530 C494 556 470 584 440 588 C408 592 378 572 380 548 C381 536 384 527 392 520 Z" />
+
+      <!-- Range rings around the aerodrome reference point -->
+      <circle cx="300" cy="400" r="120" class="ring" />
+      <circle cx="300" cy="400" r="240" class="ring" />
+      <text x="300" y="276" class="t-tiny" text-anchor="middle">5 NM</text>
+      <text x="300" y="156" class="t-tiny" text-anchor="middle">10 NM</text>
+
+      <!-- Departure, runway 26 to SILLA -->
+      <path d="M228 400 H196 Q176 400 176 380 L186 250 Q190 196 226 148" class="sid" />
+      <text x="140" y="138" class="t-label">SILLA 2W</text>
+      <path d="M226 148 l-7 4 M226 148 l-1 8" class="sid-head" />
+
+      <!-- Extended centreline beyond the final approach fix -->
+      <line x1="500" y1="400" x2="592" y2="400" class="centreline" />
+
+      <!-- Holding at BULLE -->
+      <path d="M540 330 L540 286 A14 14 0 0 1 568 286 L568 330 A14 14 0 0 1 540 330" class="hold" />
+      <text x="554" y="262" class="t-tiny t-proc" text-anchor="middle">180°</text>
+
+      <!-- Arrival and final approach -->
+      <path d={approach} class="proc" pathLength="1" />
+
+      <!-- Runway 08/26 with taxiway and apron -->
+      <line x1="244" y1="384" x2="352" y2="384" class="twy" />
+      <line x1="258" y1="384" x2="258" y2="396" class="twy" />
+      <line x1="338" y1="384" x2="338" y2="396" class="twy" />
+      <rect x="276" y="364" width="48" height="16" class="apron" />
+      <rect x="228" y="396" width="144" height="8" class="rwy" />
+      <text x="232" y="422" class="t-label">08</text>
+      <text x="368" y="422" class="t-label" text-anchor="end">26</text>
+
+      <!-- Fixes -->
+      <g class="fix fill"><path d="M452 110 l7 12 h-14 Z" /></g>
+      <text x="466" y="112" class="t-label">FIKAN</text>
+      <text x="466" y="126" class="t-tiny">FL100</text>
+
+      <g class="fix open"><path d="M540 228 l7 12 h-14 Z" /></g>
+      <text x="508" y="230" class="t-label" text-anchor="end">KANEL</text>
+      <text x="508" y="244" class="t-tiny" text-anchor="end">6000</text>
+
+      <g class="fix fill"><path d="M540 322 l7 12 h-14 Z" /></g>
+      <text x="530" y="332" class="t-label" text-anchor="end">BULLE</text>
+      <text x="530" y="346" class="t-tiny" text-anchor="end">IAF 4000</text>
+
+      <g class="fix fill"><path d="M500 392 l7 12 h-14 Z" /></g>
+      <text x="500" y="428" class="t-label" text-anchor="middle">ALGEN</text>
+      <text x="500" y="442" class="t-tiny" text-anchor="middle">FAF 2000 · D6.0</text>
+
+      <!-- Aircraft flying the arrival -->
+      <g class="aircraft moving" opacity="0">
+        <path d="M7 0 L-5 -5 L-2 0 L-5 5 Z" />
+        <animateMotion dur="18s" begin="2.2s" repeatCount="indefinite" rotate="auto" keyPoints="0;1" keyTimes="0;1" calcMode="linear">
+          <mpath href="#app-path" />
+        </animateMotion>
+        <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.04;0.94;1" dur="18s" begin="2.2s" repeatCount="indefinite" />
+      </g>
+      <g class="aircraft static" transform="translate(540 280) rotate(90)">
+        <path d="M7 0 L-5 -5 L-2 0 L-5 5 Z" />
+      </g>
+
+      <!-- Minimum sector altitude -->
+      <g transform="translate(78 560)">
+        <circle r="44" class="msa" />
+        <line x1="-44" y1="0" x2="44" y2="0" class="rule-thin" />
+        <text y="-14" class="t-label" text-anchor="middle">3100</text>
+        <text y="26" class="t-label" text-anchor="middle">4500</text>
+        <text y="-52" class="t-tiny" text-anchor="middle">MSA 25 NM</text>
+      </g>
+
+      <!-- North arrow and scale -->
+      <g transform="translate(562 574)">
+        <path d="M0 -26 L7 6 L0 0 L-7 6 Z" class="north" />
+        <text y="22" class="t-label" text-anchor="middle">N</text>
+      </g>
+      <g transform="translate(400 606)">
+        <line x1="0" y1="0" x2="120" y2="0" class="rule" />
+        <line x1="0" y1="-4" x2="0" y2="4" class="rule" />
+        <line x1="60" y1="-3" x2="60" y2="3" class="rule-thin" />
+        <line x1="120" y1="-4" x2="120" y2="4" class="rule" />
+        <text x="0" y="-8" class="t-tiny">0</text>
+        <text x="120" y="-8" class="t-tiny" text-anchor="end">5 NM</text>
+      </g>
+    </g>
+
+    <!-- Frame ticks -->
+    <g class="rule-thin">
+      {[132, 252, 372, 492].map((y) => <line x1="8" y1={y} x2="16" y2={y} />)}
+      {[132, 252, 372, 492].map((y) => <line x1="584" y1={y} x2="592" y2={y} />)}
+      {[128, 248, 368, 488].map((x) => <line x1={x} y1="614" x2={x} y2="622" />)}
+    </g>
+
+    <!-- Footer block -->
+    <line x1="8" y1="622" x2="592" y2="622" class="rule" />
+    <text x="300" y="652" class="t-small" text-anchor="middle">FICTIONAL AERODROME · FOR SIMULATION ONLY · NOT FOR NAVIGATION</text>
+    <rect x="8" y="8" width="584" height="664" class="frame" />
+  </svg>
+  <figcaption id="chart-caption" class="visually-hidden">
+    A preview of the fictional training aerodrome planned for the Echo Sierra simulator.
+  </figcaption>
+</figure>
+
+<style>
+  .chart {
+    margin: 0;
+    width: 100%;
+    filter: drop-shadow(0 1px 1px rgb(12 33 52 / 0.08)) drop-shadow(0 24px 40px rgb(12 33 52 / 0.12));
+  }
+  svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    font-family: var(--font-data);
+  }
+  .frame {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 1.5;
+  }
+  .rule {
+    stroke: var(--ink);
+    stroke-width: 1;
+  }
+  .rule-thin,
+  .rule-thin line {
+    stroke: var(--ink);
+    stroke-width: 0.6;
+  }
+  .t-strong {
+    font-size: 15px;
+    font-weight: 500;
+    fill: var(--ink);
+  }
+  .t-mid {
+    font-size: 12px;
+    fill: var(--ink);
+    letter-spacing: 0.04em;
+  }
+  .t-small {
+    font-size: 10.5px;
+    fill: var(--ink-2);
+    letter-spacing: 0.04em;
+    white-space: pre;
+  }
+  .t-label {
+    font-size: 11.5px;
+    font-weight: 500;
+    fill: var(--ink);
+    letter-spacing: 0.04em;
+  }
+  .t-tiny {
+    font-size: 9.5px;
+    fill: var(--ink-2);
+    letter-spacing: 0.04em;
+  }
+  .t-proc {
+    fill: var(--magenta);
+  }
+  .water {
+    fill: var(--water);
+    stroke: var(--water-line);
+    stroke-width: 0.8;
+  }
+  .ring {
+    fill: none;
+    stroke: var(--rule-strong);
+    stroke-width: 0.7;
+    stroke-dasharray: 2 4;
+  }
+  .sid {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 1.3;
+    stroke-dasharray: 6 4;
+  }
+  .sid-head {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 1.3;
+  }
+  .centreline {
+    stroke: var(--magenta);
+    stroke-width: 1;
+    stroke-dasharray: 10 3 2 3;
+  }
+  .hold {
+    fill: none;
+    stroke: var(--magenta);
+    stroke-width: 1.2;
+  }
+  .proc {
+    fill: none;
+    stroke: var(--magenta);
+    stroke-width: 2;
+    stroke-linejoin: round;
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: draw 1.8s var(--ease-out) 0.3s forwards;
+  }
+  .rwy {
+    fill: var(--ink);
+  }
+  .twy {
+    stroke: var(--ink-3);
+    stroke-width: 1.5;
+  }
+  .apron {
+    fill: var(--paper-2);
+    stroke: var(--ink-3);
+    stroke-width: 0.8;
+  }
+  .fix path {
+    stroke: var(--ink);
+    stroke-width: 1.3;
+    stroke-linejoin: round;
+  }
+  .fix.fill path {
+    fill: var(--ink);
+  }
+  .fix.open path {
+    fill: #fbfcfd;
+  }
+  .aircraft path {
+    fill: var(--magenta);
+    stroke: #fbfcfd;
+    stroke-width: 1.2;
+    paint-order: stroke;
+  }
+  .aircraft.static {
+    display: none;
+  }
+  .msa {
+    fill: #fbfcfd;
+    stroke: var(--ink);
+    stroke-width: 0.8;
+  }
+  .north {
+    fill: var(--ink);
+  }
+
+  @keyframes draw {
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .proc {
+      animation: none;
+      stroke-dashoffset: 0;
+    }
+    .aircraft.moving {
+      display: none;
+    }
+    .aircraft.static {
+      display: inline;
+    }
+  }
+</style>

@@ -1,0 +1,104 @@
+[
+ {
+  "name": "GRANA1W",
+  "runway": "26",
+  "exit": "GRANA",
+  "initial_climb": "5000",
+  "route": [
+   "NW211",
+   "NW213",
+   "GRANA"
+  ],
+  "unable_rnav": "Climb on runway heading to 1500 ft, turn right heading 360, expect radar vectors to GRANA.",
+  "handover_sector": "ESOS N"
+ },
+ {
+  "name": "FJARD1W",
+  "runway": "26",
+  "exit": "FJARD",
+  "initial_climb": "5000",
+  "route": [
+   "NW211",
+   "NW213",
+   "NW214",
+   "FJARD"
+  ],
+  "unable_rnav": "Climb on runway heading to 1500 ft, turn right heading 360, expect radar vectors to FJARD.",
+  "handover_sector": "ESOS F"
+ },
+ {
+  "name": "BJORK1W",
+  "runway": "26",
+  "exit": "BJORK",
+  "initial_climb": "5000",
+  "route": [
+   "NW211",
+   "NW212",
+   "BJORK"
+  ],
+  "unable_rnav": "Climb on runway heading to 1500 ft, turn left heading 180, expect radar vectors to BJORK.",
+  "handover_sector": "ESOS F"
+ },
+ {
+  "name": "FJALL1W",
+  "runway": "26",
+  "exit": "FJALL",
+  "initial_climb": "5000",
+  "route": [
+   "NW211",
+   "FJALL"
+  ],
+  "unable_rnav": "Climb on runway heading to 2000 ft, expect radar vectors to FJALL.",
+  "handover_sector": "ESOS N"
+ },
+ {
+  "name": "GRANA1E",
+  "runway": "08",
+  "exit": "GRANA",
+  "initial_climb": "5000",
+  "route": [
+   "NW011",
+   "NW012",
+   "GRANA"
+  ],
+  "unable_rnav": "Climb on runway heading to 1500 ft, turn left heading 010, expect radar vectors to GRANA.",
+  "handover_sector": "ESOS N"
+ },
+ {
+  "name": "FJARD1E",
+  "runway": "08",
+  "exit": "FJARD",
+  "initial_climb": "5000",
+  "route": [
+   "NW011",
+   "FJARD"
+  ],
+  "unable_rnav": "Climb on runway heading to 2000 ft, expect radar vectors to FJARD.",
+  "handover_sector": "ESOS F"
+ },
+ {
+  "name": "BJORK1E",
+  "runway": "08",
+  "exit": "BJORK",
+  "initial_climb": "5000",
+  "route": [
+   "NW011",
+   "BJORK"
+  ],
+  "unable_rnav": "Climb on runway heading to 1500 ft, turn right heading 170, expect radar vectors to BJORK.",
+  "handover_sector": "ESOS F"
+ },
+ {
+  "name": "FJALL1E",
+  "runway": "08",
+  "exit": "FJALL",
+  "initial_climb": "5000",
+  "route": [
+   "NW011",
+   "NW012",
+   "FJALL"
+  ],
+  "unable_rnav": "Climb on runway heading to 1500 ft, turn left heading 010, expect radar vectors to FJALL.",
+  "handover_sector": "ESOS N"
+ }
+]

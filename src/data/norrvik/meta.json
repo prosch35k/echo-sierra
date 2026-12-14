@@ -1,0 +1,21 @@
+{
+ "world": "Norrvik",
+ "version": "0.1.0",
+ "units": {
+  "distance": "NM",
+  "altitude": "ft",
+  "speed": "kt"
+ },
+ "magnetic_variation_deg_east": 5.0,
+ "transition_altitude_ft": 5000,
+ "airspace_classes": "C for controlled airspace, G elsewhere. SUECIA CTA FL95-FL660.",
+ "local_grid_origin": {
+  "lat": 63.55,
+  "lon": 17.85
+ },
+ "provisional": [
+  "Aerodrome elevation and terrain values are estimates until a DEM is loaded",
+  "Navaid idents and frequencies are fictional and not yet checked worldwide",
+  "Fix names checked against the VATSCA sector maps and VATGlasses only"
+ ]
+}
