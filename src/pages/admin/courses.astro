@@ -179,9 +179,8 @@ const lessons = ol?.lessons ?? [];
 
 <Base title="Edit courses · Echo Sierra" user={u}>
   <div class="app">
-    <header class="page-head wrap">
+    <header class="page-head wrap tight">
       <h1>Edit courses</h1>
-      <p class="lede muted">Courses hold lessons. Each course is for one training, or for everyone. Students only see lessons once they're published.</p>
     </header>
     <section class="section wrap grid">
       <aside class="side">
@@ -252,16 +251,16 @@ const lessons = ol?.lessons ?? [];
                 <form method="post" class="cform">
                   <input type="hidden" name="action" value="save-course" />
                   <input type="hidden" name="id" value={course.id} />
-                  <label class="field wide">Title<input name="title" type="text" required value={course.title} /></label>
+                  <label class="field">Title<input name="title" type="text" required value={course.title} /></label>
                   <label class="field">
                     For
-                    <select name="training">
+                    <select name="training" title="Only students in this training see the course">
                       <option value="">Everyone</option>
                       {TRAININGS.map((t) => <option selected={course.training === t}>{t}</option>)}
                     </select>
                   </label>
-                  <label class="field">Order <span class="hint">(lower first)</span><input name="position" type="number" value={course.position} /></label>
-                  <label class="field wide">Short description<textarea name="summary" rows="2">{course.summary}</textarea></label>
+                  <label class="field" title="Courses are listed with the lowest number first">Order<input name="position" type="number" value={course.position} /></label>
+                  <label class="field wide"><span>Short description <span class="hint">(optional)</span></span><textarea name="summary" rows="2">{course.summary}</textarea></label>
                   <div class="row wide">
                     <button class="btn btn-primary btn-small" type="submit">Save course</button>
                     <a class="small" href={`/learn/${course.slug}/`}>View as a student</a>
@@ -271,28 +270,29 @@ const lessons = ol?.lessons ?? [];
 
               <div class="lhead">
                 <h2 class="h">Contents</h2>
-                <div class="newbar">
-                  <form method="post" class="newlesson">
-                    <input type="hidden" name="action" value="create-section" />
-                    <input type="hidden" name="id" value={course.id} />
-                    <input name="title" type="text" placeholder="New section title" aria-label="New section title" />
-                    <button class="btn btn-quiet btn-small" type="submit">+ Section</button>
-                  </form>
-                  <form method="post" class="newlesson">
-                    <input type="hidden" name="action" value="create-lesson" />
-                    <input type="hidden" name="id" value={course.id} />
-                    <input name="title" type="text" placeholder="New lesson title" aria-label="New lesson title" />
-                    <button class="btn btn-primary btn-small" type="submit">+ Lesson</button>
-                  </form>
-                </div>
+                <details class="addc addtop">
+                  <summary class="btn btn-primary btn-small">+ Add</summary>
+                  <div class="cmenu" role="menu">
+                    <form method="post">
+                      <input type="hidden" name="action" value="create-section" />
+                      <input type="hidden" name="id" value={course.id} />
+                      <button type="submit" role="menuitem">New section</button>
+                    </form>
+                    <form method="post">
+                      <input type="hidden" name="action" value="create-lesson" />
+                      <input type="hidden" name="id" value={course.id} />
+                      <button type="submit" role="menuitem">New lesson</button>
+                    </form>
+                  </div>
+                </details>
               </div>
               {(ol?.tree.length ?? 0) === 0 ? (
-                <div class="empty"><p>Nothing here yet. Add a section or a lesson above.</p></div>
+                <div class="empty"><p>Nothing here yet. Use + Add to make a section or a lesson.</p></div>
               ) : (
                 <AdminOutline items={ol!.tree} courseId={course.id} />
                 <p class="small muted" id="dragMsg" role="status"></p>
               )}
-              <p class="small muted">Drag the handle on the right to reorder lessons and sections, or to move them into another section. Lessons without a section come first.</p>
+              <p class="small muted">Drag the handle to reorder or move into another section. Click a section's name to rename it.</p>
               <form method="post" class="del" onsubmit={`return confirm('Delete the course “${course.title.replace(/'/g, '')}” with all its ${lessons.length} lessons, their history and students’ progress? This can’t be undone.')`}>
                 <input type="hidden" name="action" value="delete-course" />
                 <input type="hidden" name="id" value={course.id} />
@@ -444,10 +444,12 @@ const lessons = ol?.lessons ?? [];
 
   // The + New course menu: closes on a click elsewhere or Escape; "Import" opens the file picker.
   const addc = document.querySelector<HTMLDetailsElement>('details.addc');
+  const menus = () => document.querySelectorAll<HTMLDetailsElement>('details.addc[open]');
   document.addEventListener('click', (e) => {
-    if (addc?.open && !(e.target as HTMLElement).closest('details.addc')) addc.open = false;
+    const inside = (e.target as HTMLElement).closest('details.addc');
+    menus().forEach((d) => d !== inside && (d.open = false));
   });
-  document.addEventListener('keydown', (e) => e.key === 'Escape' && addc && (addc.open = false));
+  document.addEventListener('keydown', (e) => e.key === 'Escape' && menus().forEach((d) => (d.open = false)));
   $('impPick')?.addEventListener('click', () => {
     if (addc) addc.open = false;
     file.value = '';
@@ -651,8 +653,8 @@ const lessons = ol?.lessons ?? [];
   }
   .grid {
     display: grid;
-    grid-template-columns: 17rem minmax(0, 1fr);
-    gap: clamp(1.5rem, 1rem + 3vw, 3.5rem);
+    grid-template-columns: 15rem minmax(0, 1fr);
+    gap: clamp(1.25rem, 0.5rem + 2vw, 2.25rem);
     align-items: start;
   }
   .h {
@@ -690,12 +692,28 @@ const lessons = ol?.lessons ?? [];
   }
   .main {
     display: grid;
-    gap: 1.2rem;
+    gap: 0.9rem;
+  }
+  .main .panel {
+    padding: 1rem 1.1rem;
   }
   .cform {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0.9rem;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) 5.5rem;
+    gap: 0.7rem 0.8rem;
+    align-items: end;
+  }
+  .cform select,
+  .cform input {
+    height: 2.6rem;
+    box-sizing: border-box;
+    padding-block: 0;
+  }
+  .tight {
+    padding-block: clamp(1.25rem, 0.75rem + 1.5vw, 2rem) 1rem;
+  }
+  .cform textarea {
+    min-height: 0;
   }
   .wide {
     grid-column: 1 / -1;
@@ -711,87 +729,28 @@ const lessons = ol?.lessons ?? [];
     gap: 0.8rem;
     justify-content: space-between;
     align-items: end;
-    margin-top: 0.8rem;
+    margin-top: 0.4rem;
   }
   .lhead .h {
     margin: 0;
   }
-  .newlesson {
-    display: flex;
-    gap: 0.5rem;
+  .addtop .cmenu {
+    left: auto;
+    right: 0;
+    min-width: 11rem;
   }
-  .newbar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.6rem;
-  }
-  .newlesson input {
-    width: 13rem;
-  }
-  .llist {
-    list-style: none;
+  .addtop {
     margin: 0;
-    padding: 0;
-    border-top: 1.5px solid var(--ink);
-  }
-  .llist li {
-    display: grid;
-    grid-template-columns: 2rem 1fr auto;
-    gap: 0.8rem;
-    align-items: center;
-    padding: 0.8rem 0;
-    border-bottom: 1px solid var(--rule);
-  }
-  .llist a {
-    text-decoration: none;
-  }
-  .llist a:hover {
-    color: var(--magenta);
-  }
-  .n {
-    color: var(--ink-3);
-    font-weight: 600;
-  }
-  .st.draft {
-    color: #8a5a00;
-  }
-  .st.published {
-    color: #2f7d4f;
-  }
-  .st.changed {
-    color: var(--magenta);
-  }
-  .mv {
-    display: flex;
-    gap: 0.3rem;
-  }
-  .icon {
-    width: 2rem;
-    height: 2rem;
-    border: 1px solid var(--rule-strong);
-    background: #fff;
-    border-radius: 3px;
-    cursor: pointer;
-    color: var(--ink);
-  }
-  .icon:disabled {
-    opacity: 0.3;
-    cursor: default;
   }
   .del {
     margin-top: 0.5rem;
   }
   @media (max-width: 760px) {
     .cform {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr) 5.5rem;
     }
-    .newbar,
-    .newlesson {
-      width: 100%;
-    }
-    .newlesson input {
-      flex: 1;
-      width: auto;
+    .cform > .field:first-of-type {
+      grid-column: 1 / -1;
     }
   }
   @media (max-width: 860px) {
