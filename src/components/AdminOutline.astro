@@ -1,15 +1,15 @@
 ---
-/** The course outline in Edit courses: sections, subsections and lessons, each movable. Renders itself for deeper levels. */
-import type { OutlineItem, SectionRow } from '../server/courses';
-import { fmtDate } from '../server/courses';
+/** The course outline in Edit courses: sections, subsections and lessons, moved by dragging the handle on the right. Renders itself for deeper levels. */
+import type { OutlineItem } from '../server/courses';
+import { fmtDate, ago } from '../server/courses';
 import { ICONS } from '../lib/icons';
 interface Props {
   items: OutlineItem[];
   courseId: number;
-  sections: { id: number; label: string }[];
   depth?: number;
+  parent?: number | null;
 }
-const { items, courseId, sections, depth = 0 } = Astro.props;
+const { items, courseId, depth = 0, parent = null } = Astro.props;
 const STATE = { draft: 'Draft', published: 'Published', changed: 'Published, with unpublished changes' };
 const hidden = (action: string, extra: Record<string, string | number> = {}) =>
   Object.entries({ action, id: courseId, ...extra })
@@ -17,43 +17,25 @@ const hidden = (action: string, extra: Record<string, string | number> = {}) =>
     .join('');
 ---
 
-<ol class={`ao d${depth}`}>
+<ol class={`ao d${depth}`} data-parent={parent ?? ''} data-depth={depth} data-course={courseId}>
   {
-    items.map((it, i) => {
-      // At the top level lessons and sections move in separate lists; inside a section they mix.
-      const first = i === 0 || (depth === 0 && items[i - 1].kind !== it.kind);
-      const last = i === items.length - 1 || (depth === 0 && items[i + 1].kind !== it.kind);
-      const mv = (
-        <span class="mv">
-          {(['up', 'down'] as const).map((d) => (
-            <form method="post">
-              <Fragment set:html={hidden('move', { kind: it.kind, item: it.id, dir: d })} />
-              <button class="icon" type="submit" disabled={d === 'up' ? first : last} aria-label={`Move ${it.title} ${d}`}>
-                <Fragment set:html={d === 'up' ? ICONS.up(16) : ICONS.down(16)} />
-              </button>
-            </form>
-          ))}
-        </span>
+    items.map((it) => {
+      const grip = (
+        <button class="grip" type="button" aria-label={`Drag to move ${it.title}`} title="Drag to move">
+          <Fragment set:html={ICONS.grip(18)} />
+        </button>
       );
       return it.kind === 'lesson' ? (
-        <li class="al">
-          <div>
+        <li class="al" data-kind="lesson" data-id={it.id}>
+          <div class="lt">
+            <span class={`dot ${it.state}`} tabindex="0" role="img" aria-label={STATE[it.state]} data-tip={STATE[it.state]}></span>
             <a href={`/admin/lessons/${it.id}/`}><b>{it.title}</b></a>
-            <p class="small muted">
-              <span class={`st ${it.state}`}>{STATE[it.state]}</span> · edited {fmtDate(it.updated_at)}
-            </p>
           </div>
-          <form method="post" class="moveto">
-            <Fragment set:html={hidden('set-section', { lesson: it.id })} />
-            <select name="section" aria-label={`Section for ${it.title}`} onchange="this.form.submit()">
-              <option value="">No section</option>
-              {sections.map((s) => <option value={s.id} selected={s.id === it.section_id}>{s.label}</option>)}
-            </select>
-          </form>
-          {mv}
+          <span class="small muted edited" title={fmtDate(it.updated_at)}>last edited {ago(it.updated_at)}</span>
+          {grip}
         </li>
       ) : (
-        <li class={`as as${depth}`}>
+        <li class={`as as${depth}`} data-kind="section" data-id={it.id}>
           <div class="ash">
             <details class="ren">
               <summary><b class="stt">{it.title}</b></summary>
@@ -63,9 +45,9 @@ const hidden = (action: string, extra: Record<string, string | number> = {}) =>
                 <button class="btn btn-quiet btn-small" type="submit">Rename</button>
               </form>
             </details>
-            <span class="data small muted">{it.lessons} lessons</span>
+            <span class="data small muted cnt">{it.lessons} {it.lessons === 1 ? 'lesson' : 'lessons'}</span>
             <details class="add">
-              <summary class="linkish small">+ Add</summary>
+              <summary class="tool" aria-label={`Add to ${it.title}`} title="Add a lesson or subsection"><Fragment set:html={ICONS.plus(18)} /></summary>
               <div class="addbox">
                 <form method="post" class="inline">
                   <Fragment set:html={hidden('create-lesson', { section: it.id })} />
@@ -81,13 +63,13 @@ const hidden = (action: string, extra: Record<string, string | number> = {}) =>
                 )}
               </div>
             </details>
-            <form method="post" onsubmit="return confirm('Remove this section? Its lessons and subsections move up a level; nothing is deleted.')">
+            <form method="post" class="rm" onsubmit="return confirm('Remove this section? Its lessons and subsections move up a level; nothing is deleted.')">
               <Fragment set:html={hidden('delete-section', { section: it.id })} />
-              <button class="linkish small danger" type="submit">Remove</button>
+              <button class="tool danger" type="submit" aria-label={`Remove section ${it.title}`} title="Remove section"><Fragment set:html={ICONS.trash(18)} /></button>
             </form>
-            {mv}
+            {grip}
           </div>
-          {it.items.length ? <Astro.self items={it.items} courseId={courseId} sections={sections} depth={depth + 1} /> : <p class="small muted emptysec">Empty section.</p>}
+          <Astro.self items={it.items} courseId={courseId} depth={depth + 1} parent={it.id} />
         </li>
       );
     })
@@ -105,14 +87,23 @@ const hidden = (action: string, extra: Record<string, string | number> = {}) =>
     margin-left: 1.1rem;
     padding-left: 0.9rem;
     border-left: 2px solid var(--rule);
+    min-height: 2.6rem;
+  }
+  .ao:not(:has(> li))::after {
+    content: 'Empty section. Drag lessons here.';
+    display: block;
+    padding: 0.7rem 0.2rem;
+    font-size: 0.85rem;
+    color: var(--muted, #6b7280);
   }
   .al {
     display: grid;
     grid-template-columns: 1fr auto auto;
     gap: 0.8rem;
     align-items: center;
-    padding: 0.6rem 0;
+    padding: 0.55rem 0;
     border-bottom: 1px solid var(--rule);
+    background: var(--paper, #f6f7f9);
   }
   .al a {
     text-decoration: none;
@@ -126,9 +117,9 @@ const hidden = (action: string, extra: Record<string, string | number> = {}) =>
   .ash {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.4rem 1rem;
+    gap: 0.4rem 0.6rem;
     align-items: center;
-    padding: 0.55rem 0.7rem;
+    padding: 0.45rem 0.5rem 0.45rem 0.7rem;
     background: #fff;
     border: 1px solid var(--rule);
     border-radius: 3px;
@@ -155,14 +146,22 @@ const hidden = (action: string, extra: Record<string, string | number> = {}) =>
   .as0 > .ash .stt {
     font-size: var(--step-1);
   }
+  .cnt {
+    margin-right: 0.3rem;
+  }
   .add summary {
     list-style: none;
-    cursor: pointer;
+  }
+  .add[open] {
+    flex-basis: 100%;
+    order: 9;
+  }
+  .add[open] summary {
+    display: none;
   }
   .addbox {
     display: grid;
     gap: 0.4rem;
-    margin-top: 0.4rem;
   }
   .inline {
     display: flex;
@@ -172,51 +171,120 @@ const hidden = (action: string, extra: Record<string, string | number> = {}) =>
   .inline input {
     min-width: 12rem;
   }
-  .moveto select {
-    max-width: 13rem;
-    font-size: 0.8rem !important;
-    padding: 0.25rem 0.4rem !important;
-  }
-  .mv {
-    display: flex;
-    gap: 0.3rem;
-  }
-  .mv form {
+  .rm {
     display: inline;
   }
-  .icon {
+  .tool,
+  .grip {
     display: inline-grid;
     place-items: center;
     width: 2rem;
     height: 2rem;
-    border: 1px solid var(--rule-strong);
-    background: #fff;
+    padding: 0;
+    border: 0;
+    background: none;
     border-radius: 3px;
+    color: var(--ink);
     cursor: pointer;
+  }
+  .tool:hover,
+  .grip:hover {
+    background: rgba(0, 0, 0, 0.06);
+  }
+  .tool.danger {
+    color: #a32019;
+  }
+  .grip {
+    color: #8b93a1;
+    cursor: grab;
+    touch-action: none;
+  }
+  .grip:hover {
     color: var(--ink);
   }
-  .icon:disabled {
-    opacity: 0.3;
-    cursor: default;
+  .lt {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.6rem;
+    min-width: 0;
   }
-  .icon:hover:not(:disabled) {
-    border-color: var(--ink);
+  .edited {
+    white-space: nowrap;
+  }
+  .dot {
+    position: relative;
+    flex: none;
+    width: 0.65rem;
+    height: 0.65rem;
+    margin-top: 0.45em;
+    border-radius: 50%;
+    cursor: help;
+  }
+  .dot.draft {
+    background: #d39a1c;
+  }
+  .dot.published {
+    background: #2f9d5f;
+  }
+  .dot.changed {
+    background: var(--magenta);
+  }
+  .dot::after {
+    content: attr(data-tip);
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 8px);
+    transform: translateX(-50%) translateY(3px);
+    padding: 0.3rem 0.55rem;
+    background: var(--ink, #14181f);
+    color: #fff;
+    font-size: 0.78rem;
+    line-height: 1.3;
+    white-space: nowrap;
+    border-radius: 3px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.12s, transform 0.12s;
+    z-index: 5;
+  }
+  .dot:hover::after,
+  .dot:focus-visible::after {
+    opacity: 1;
+    transform: translateX(-50%);
+  }
+  .dot:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
   }
   @media (max-width: 760px) {
     .al {
       grid-template-columns: 1fr auto;
     }
-    .al .moveto {
+    .edited {
       grid-column: 1;
       grid-row: 2;
+      padding-left: 1.25rem;
+      margin-top: -0.4rem;
     }
-    .al .mv {
-      grid-row: 1 / span 2;
+    .ash {
+      flex-wrap: nowrap;
+      gap: 0.2rem;
+    }
+    .add[open] ~ * {
+      display: none;
+    }
+    .ash:has(.add[open]) {
+      flex-wrap: wrap;
+    }
+    .ren {
+      min-width: 0;
+    }
+    .cnt {
+      display: none;
+    }
+    .al .grip {
       grid-column: 2;
-      flex-direction: column;
-    }
-    .moveto select {
-      max-width: 100%;
+      grid-row: 1 / span 2;
     }
     .d1,
     .d2 {
@@ -231,16 +299,22 @@ const hidden = (action: string, extra: Record<string, string | number> = {}) =>
       flex: 1;
     }
   }
-  .st.draft {
-    color: #8a5a00;
+</style>
+
+<style is:global>
+  .ao .sortable-ghost {
+    opacity: 0.35;
   }
-  .st.published {
-    color: #2f7d4f;
+  .ao .sortable-chosen > .ash,
+  .ao li.al.sortable-chosen {
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
   }
-  .st.changed {
-    color: var(--magenta);
+  body.dragging,
+  body.dragging * {
+    cursor: grabbing !important;
   }
-  .emptysec {
-    padding: 0.5rem 0 0 1.2rem;
+  .ao-saving {
+    opacity: 0.6;
+    pointer-events: none;
   }
 </style>

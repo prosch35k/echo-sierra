@@ -161,3 +161,12 @@ export const fmtDate = (t: number | null | undefined) => {
   const M = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
   return `${String(d.getUTCDate()).padStart(2, '0')} ${M[d.getUTCMonth()]} ${d.getUTCFullYear()} ${d.toISOString().slice(11, 16).replace(':', '')}Z`;
 };
+
+/** "just now", "5 minutes ago", "3 days ago"... for a Unix time in seconds. */
+export const ago = (t: number | null | undefined) => {
+  if (!t) return '';
+  const s = Math.max(0, Math.floor(Date.now() / 1000) - t);
+  const steps: [number, string][] = [[31536000, 'year'], [2592000, 'month'], [604800, 'week'], [86400, 'day'], [3600, 'hour'], [60, 'minute']];
+  for (const [n, w] of steps) if (s >= n) { const k = Math.floor(s / n); return `${k} ${w}${k === 1 ? '' : 's'} ago`; }
+  return 'just now';
+};

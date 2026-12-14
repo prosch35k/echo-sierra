@@ -112,6 +112,40 @@ if (Astro.request.method === 'POST') {
       const lid = Number(f.get('lesson'));
       if (await own('lessons', lid)) await d.prepare('UPDATE lessons SET section_id = ?, position = ? WHERE id = ?').bind(sec, await nextPos(sec), lid).run();
       return Astro.redirect(`/admin/courses/?c=${id}`);
+    } else if (action === 'reorder') {
+      // The whole outline after a drag: every lesson and section of the course, each with its parent and place.
+      type Row = { kind: 'lesson' | 'section'; id: number; parent: number | null; pos: number };
+      let rows: Row[] = [];
+      try {
+        rows = (JSON.parse(String(f.get('layout') ?? '[]')) as Row[]).map((r) => ({
+          kind: r.kind === 'section' ? 'section' : 'lesson',
+          id: Number(r.id),
+          parent: r.parent ? Number(r.parent) : null,
+          pos: Number(r.pos) || 0,
+        }));
+      } catch {}
+      const { results: ls } = await d.prepare('SELECT id FROM lessons WHERE course_id = ?').bind(id).all<{ id: number }>();
+      const { results: ss } = await d.prepare('SELECT id FROM sections WHERE course_id = ?').bind(id).all<{ id: number }>();
+      const want = new Set([...ls.map((x) => 'lesson' + x.id), ...ss.map((x) => 'section' + x.id)]);
+      const got = new Set(rows.map((r) => r.kind + r.id));
+      const secParent = new Map(rows.filter((r) => r.kind === 'section').map((r) => [r.id, r.parent]));
+      const ok =
+        got.size === want.size &&
+        rows.length === want.size &&
+        [...got].every((k) => want.has(k)) &&
+        rows.every((r) => r.parent === null || secParent.has(r.parent)) &&
+        // Two levels at most: a subsection sits in a top-level section and holds only lessons.
+        rows.every((r) => r.kind !== 'section' || r.parent === null || (secParent.get(r.parent) === null && !rows.some((c) => c.kind === 'section' && c.parent === r.id)));
+      const json = (b: object, status = 200) => new Response(JSON.stringify(b), { status, headers: { 'content-type': 'application/json' } });
+      if (!ok) return json({ error: 'The outline changed in the meantime. Reload the page and try again.' }, 409);
+      await d.batch(
+        rows.map((r) =>
+          r.kind === 'section'
+            ? d.prepare('UPDATE sections SET parent_id = ?, position = ? WHERE id = ? AND course_id = ?').bind(r.parent, r.pos, r.id, id)
+            : d.prepare('UPDATE lessons SET section_id = ?, position = ? WHERE id = ? AND course_id = ?').bind(r.parent, r.pos, r.id, id),
+        ),
+      );
+      return json({ ok: true });
     } else if (action === 'move') {
       // Swap with the neighbour in the same list, then renumber that list.
       const kind = String(f.get('kind')) === 'section' ? 'section' : 'lesson';
@@ -141,13 +175,6 @@ const courses = await allCourses();
 const course: Course | undefined = courses.find((c) => c.id === sel);
 const ol = course ? await outline(course.id, u.cid, true) : null;
 const lessons = ol?.lessons ?? [];
-const sectionOptions = (ol?.sections ?? [])
-  .filter((x) => !x.parent_id)
-  .sort((a, b) => a.position - b.position)
-  .flatMap((top) => [
-    { id: top.id, label: top.title },
-    ...(ol?.sections ?? []).filter((x) => x.parent_id === top.id).sort((a, b) => a.position - b.position).map((x) => ({ id: x.id, label: `— ${x.title}` })),
-  ]);
 ---
 
 <Base title="Edit courses · Echo Sierra" user={u}>
@@ -267,9 +294,10 @@ const sectionOptions = (ol?.sections ?? [])
               {(ol?.tree.length ?? 0) === 0 ? (
                 <div class="empty"><p>Nothing here yet. Add a section or a lesson above.</p></div>
               ) : (
-                <AdminOutline items={ol!.tree} courseId={course.id} sections={sectionOptions} />
+                <AdminOutline items={ol!.tree} courseId={course.id} />
+                <p class="small muted" id="dragMsg" role="status"></p>
               )}
-              <p class="small muted">Lessons without a section come first. Use “+ Add” on a section to put a lesson or subsection in it, or the menu next to a lesson to move it.</p>
+              <p class="small muted">Drag the handle on the right to reorder lessons and sections, or to move them into another section. Lessons without a section come first.</p>
               <form method="post" class="del" onsubmit={`return confirm('Delete the course “${course.title.replace(/'/g, '')}” with all its ${lessons.length} lessons, their history and students’ progress? This can’t be undone.')`}>
                 <input type="hidden" name="action" value="delete-course" />
                 <input type="hidden" name="id" value={course.id} />
@@ -282,6 +310,79 @@ const sectionOptions = (ol?.sections ?? [])
     </section>
   </div>
 </Base>
+
+<script>
+  import Sortable from 'sortablejs';
+  // Dragging lessons and sections in the outline; every drop saves the whole outline.
+  const root = document.querySelector<HTMLOListElement>('ol.ao.d0');
+  if (root) {
+    const courseId = root.dataset.course ?? '';
+    const note = document.getElementById('dragMsg');
+    const lists = () => [root, ...root.querySelectorAll<HTMLOListElement>('ol.ao')];
+    const kids = (ol: Element) => [...ol.children].filter((c) => c.tagName === 'LI') as HTMLElement[];
+    const hasSubsections = (li: HTMLElement) => !!li.querySelector(':scope > ol > li[data-kind="section"]');
+    const recount = () =>
+      root.querySelectorAll<HTMLElement>('li[data-kind="section"]').forEach((li) => {
+        const n = li.querySelectorAll('li[data-kind="lesson"]').length;
+        const c = li.querySelector(':scope > .ash .cnt');
+        if (c) c.textContent = `${n} ${n === 1 ? 'lesson' : 'lessons'}`;
+      });
+    const save = async () => {
+      // Lessons without a section always show first, so put them back there if one was dropped between sections.
+      const top = kids(root);
+      top.filter((x) => x.dataset.kind === 'lesson').reverse().forEach((x) => root.prepend(x));
+      const layout: object[] = [];
+      lists().forEach((ol) => {
+        const parent = ol.dataset.parent ? Number(ol.dataset.parent) : null;
+        kids(ol).forEach((li, i) => layout.push({ kind: li.dataset.kind, id: Number(li.dataset.id), parent, pos: i + 1 }));
+      });
+      recount();
+      root.classList.add('ao-saving');
+      if (note) note.textContent = 'Saving…';
+      try {
+        const fd = new FormData();
+        fd.set('action', 'reorder');
+        fd.set('id', courseId);
+        fd.set('layout', JSON.stringify(layout));
+        const r = await fetch(location.href, { method: 'POST', body: fd });
+        const b = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(b.error || 'Could not save the new order.');
+        if (note) note.textContent = 'Order saved.';
+      } catch (e) {
+        if (note) note.textContent = (e as Error).message + ' Reloading…';
+        setTimeout(() => location.reload(), 1500);
+      } finally {
+        root.classList.remove('ao-saving');
+      }
+    };
+    lists().forEach((ol) =>
+      Sortable.create(ol, {
+        group: 'outline',
+        handle: '.grip',
+        forceFallback: true,
+        fallbackTolerance: 3,
+        animation: 150,
+        fallbackOnBody: true,
+        swapThreshold: 0.6,
+        emptyInsertThreshold: 24,
+        onStart: () => document.body.classList.add('dragging'),
+        onEnd: (e) => {
+          document.body.classList.remove('dragging');
+          if (e.from !== e.to || e.oldIndex !== e.newIndex) save();
+        },
+        // Two levels at most: subsections only go into top-level sections, and a section with subsections stays at the top.
+        onMove: (e) => {
+          const li = e.dragged as HTMLElement;
+          if (li.dataset.kind !== 'section') return true;
+          const depth = Number((e.to as HTMLElement).dataset.depth);
+          if (depth >= 2) return false;
+          if (depth === 1 && hasSubsections(li)) return false;
+          return true;
+        },
+      }),
+    );
+  }
+</script>
 
 <script>
   import { unzipSync, strFromU8 } from 'fflate';
