@@ -19,6 +19,11 @@ const overview = {
   title: 'Airspace overview',
   note: 'The CTR and TMA steps are aligned with the runway. The real Örnsköldsvik TMA cuts the southeast corner, and the ESOS N/F sector line runs over the TMA. All entry and exit points sit on the outer TMA border. Sweden Control holds at the entry points, FL100 and above.',
 };
+const mvaChart = {
+  file: 'mva.svg',
+  title: 'Minimum vectoring altitudes',
+  note: 'The lowest altitudes Norrvik Approach may vector to: 2500 ft around the field, 3000 ft over the hills north-west of it, 4000 and 5000 ft in the outer TMA steps, so vectored traffic stays in controlled airspace. Area minimum altitudes (AMA) in the 1° grid. Terrain is estimated until an elevation model is loaded. Also in the simulator: Maps, ESNW, MVA/AMA.',
+};
 const runways = [
   {
     rwy: '26',
@@ -115,6 +120,19 @@ const appTypes = [...new Set(approaches.map((a: any) => a.type))];
       <figure>
         <img src={url(`norrvik/${overview.file}`)} alt="Airspace overview chart for Norrvik" loading="lazy" />
         <figcaption><a class="data" href={url(`norrvik/${overview.file}`)}>Open full size (SVG)</a></figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="chart-sec">
+    <div class="wrap">
+      <div class="chart-head">
+        <h2>{mvaChart.title}</h2>
+        <p class="muted">{mvaChart.note}</p>
+      </div>
+      <figure>
+        <img src={url(`norrvik/${mvaChart.file}`)} alt="Minimum vectoring altitude chart for Norrvik" loading="lazy" />
+        <figcaption><a class="data" href={url(`norrvik/${mvaChart.file}`)}>Open full size (SVG)</a></figcaption>
       </figure>
     </div>
   </section>
