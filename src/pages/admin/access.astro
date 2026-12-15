@@ -1,0 +1,411 @@
+---
+import Base from '../../layouts/Base.astro';
+import '../../styles/app.css';
+import { db } from '../../server/db';
+import { adminCids, ROLE_LABEL, splitTrainings, TRAININGS_SQL, type Role, type User } from '../../server/auth';
+import { ICONS } from '../../lib/icons';
+import { trainings } from '../../server/trainings';
+import { fmtDate } from '../../server/courses';
+export const prerender = false;
+
+const u = Astro.locals.user;
+if (!u) return Astro.redirect('/login/?next=' + encodeURIComponent(Astro.url.pathname));
+if (u.role !== 'staff') return new Response('Only training staff can see this page.', { status: 403 });
+
+let msg = '';
+let err = '';
+const TRAININGS = await trainings();
+if (Astro.request.method === 'POST') {
+  const f = await Astro.request.formData();
+  const action = String(f.get('action'));
+  const cid = Number(f.get('cid'));
+  const d = db();
+  if (action === 'add-person') {
+    // Someone who hasn't logged in yet: their name and rating arrive with their first VATSIM login,
+    // and the role and trainings set here are kept.
+    const role = String(f.get('role') ?? 'student') as Role;
+    if (!Number.isInteger(cid) || cid < 100000 || cid > 99999999) err = 'That doesn’t look like a VATSIM CID.';
+    else if (!['student', 'mentor', 'staff'].includes(role)) err = 'Unknown role.';
+    else if (await d.prepare('SELECT 1 FROM users WHERE cid = ?').bind(cid).first()) return Astro.redirect(`${Astro.url.pathname}#p${cid}`);
+    else {
+      await d.prepare("INSERT INTO users (cid, name, rating, role, created_at, last_seen) VALUES (?, '', '', ?, ?, 0)").bind(cid, role, Math.floor(Date.now() / 1000)).run();
+      return Astro.redirect(`${Astro.url.pathname}#p${cid}`);
+    }
+  } else if (action === 'role') {
+    const role = String(f.get('role')) as Role;
+    if (!['student', 'mentor', 'staff'].includes(role)) err = 'Unknown role.';
+    else if (cid === u.cid && role !== 'staff') err = 'You can’t remove your own staff role. Ask another staff member.';
+    else if (adminCids().includes(cid) && role !== 'staff') err = 'This person is set as staff in the site settings (ADMIN_CIDS).';
+    else
+      // Training staff see every course, so they don't have trainings.
+      await d.batch([
+        d.prepare('UPDATE users SET role = ? WHERE cid = ?').bind(role, cid),
+        ...(role === 'staff' ? [d.prepare('DELETE FROM user_trainings WHERE cid = ?').bind(cid)] : []),
+      ]);
+  } else if (action === 'add-training') {
+    const code = String(f.get('code') ?? '');
+    if (!TRAININGS.includes(code)) err = 'Unknown training.';
+    else await d.prepare("INSERT OR IGNORE INTO user_trainings (cid, code) SELECT cid, ? FROM users WHERE cid = ? AND role <> 'staff'").bind(code, cid).run();
+  } else if (action === 'remove-training') {
+    await d.prepare('DELETE FROM user_trainings WHERE cid = ? AND code = ?').bind(cid, String(f.get('code') ?? '')).run();
+  }
+  // Back to the same list and the same person, so the page doesn't jump.
+  if (!err) return Astro.redirect(`${Astro.url.pathname}${Astro.url.search}#p${cid}`);
+}
+
+const q = (Astro.url.searchParams.get('q') ?? '').trim();
+const filter = Astro.url.searchParams.get('role') ?? '';
+const { results: rows } = await db()
+  .prepare(
+    `SELECT u.cid, u.name, u.rating, u.role, u.last_seen, ${TRAININGS_SQL} AS trainings FROM users u
+     WHERE (?1 = '' OR u.name LIKE '%' || ?1 || '%' OR CAST(u.cid AS TEXT) LIKE ?1 || '%') AND (?2 = '' OR u.role = ?2)
+     ORDER BY CASE u.role WHEN 'staff' THEN 0 WHEN 'mentor' THEN 1 ELSE 2 END, u.name LIMIT 500`,
+  )
+  .bind(q, filter)
+  .all<Omit<User, 'trainings'> & { last_seen: number; trainings: string | null }>();
+const people = rows.map((r) => ({ ...r, trainings: splitTrainings(r.trainings), label: r.name || `CID ${r.cid}` }));
+---
+
+<Base title="Access · Echo Sierra" user={u}>
+  <div class="app">
+    <header class="page-head wrap">
+      <h1>Access</h1>
+      <p class="lede muted">
+        Everyone who has logged in, and anyone you've added by CID. Give students the trainings they're in with the + button: they can read the courses for each one.
+      </p>
+    </header>
+    <section class="section wrap">
+      {msg && <p class="notice ok" role="status">{msg}</p>}
+      {err && <p class="notice error" role="alert">{err}</p>}
+      <div class="tools">
+      <form class="filters" method="get">
+        <label class="field">Search<input name="q" type="text" value={q} placeholder="Name or CID" /></label>
+        <label class="field">
+          Role
+          <select name="role">
+            <option value="">Everyone</option>
+            {(['student', 'mentor', 'staff'] as Role[]).map((r) => <option value={r} selected={filter === r}>{ROLE_LABEL[r]}</option>)}
+          </select>
+        </label>
+        <button class="btn btn-quiet btn-small" type="submit">Filter</button>
+      </form>
+      <details class="addp">
+        <summary class="btn btn-primary btn-small">+ Add person</summary>
+        <form method="post" class="addpf">
+          <input type="hidden" name="action" value="add-person" />
+          <label class="field">VATSIM CID<input name="cid" type="text" inputmode="numeric" pattern="[0-9]{6,8}" required placeholder="1234567" /></label>
+          <label class="field">
+            Role
+            <select name="role">
+              {(['student', 'mentor', 'staff'] as Role[]).map((r) => <option value={r}>{ROLE_LABEL[r]}</option>)}
+            </select>
+          </label>
+          <button class="btn btn-primary btn-small" type="submit">Add</button>
+          <p class="small muted">Give them trainings with the + in their row. Their name shows once they log in with VATSIM.</p>
+        </form>
+      </details>
+      </div>
+      {
+        people.length === 0 ? (
+          <div class="empty"><p>No one matches.</p></div>
+        ) : (
+          <div class="scroll">
+            <table class="list">
+              <thead>
+                <tr><th>Name</th><th>CID</th><th>Rating</th><th>Role</th><th>Trainings</th><th>Last seen</th></tr>
+              </thead>
+              <tbody>
+                {people.map((p) => (
+                  <tr id={`p${p.cid}`}>
+                    <td>{p.name ? <b>{p.name}</b> : <span class="muted">Not logged in yet</span>}</td>
+                    <td class="data">{p.cid}</td>
+                    <td class="data">{p.rating}</td>
+                    <td>
+                      <form method="post">
+                        <input type="hidden" name="action" value="role" />
+                        <input type="hidden" name="cid" value={p.cid} />
+                        <select name="role" class={`rolesel r-${p.role}`} data-autosave aria-label={`Role for ${p.label}`}>
+                          {(['student', 'mentor', 'staff'] as Role[]).map((r) => <option value={r} selected={p.role === r}>{ROLE_LABEL[r]}</option>)}
+                        </select>
+                        <noscript><button class="btn btn-quiet btn-small" type="submit">Save</button></noscript>
+                      </form>
+                    </td>
+                    <td>
+                      {p.role === 'staff' ? (
+                        <span class="small muted">All courses</span>
+                      ) : (
+                      <div class="chips">
+                        {p.trainings.map((t) => (
+                          <form method="post" class="chip">
+                            <input type="hidden" name="action" value="remove-training" />
+                            <input type="hidden" name="cid" value={p.cid} />
+                            <input type="hidden" name="code" value={t} />
+                            <span>{t}</span>
+                            <button type="submit" aria-label={`Remove ${t} from ${p.label}`} title={`Remove ${t}`}><Fragment set:html={ICONS.close(12)} /></button>
+                          </form>
+                        ))}
+                        <details class="addt">
+                          <summary aria-label={`Give ${p.label} a training`} title="Add training"><Fragment set:html={ICONS.plus(16)} /></summary>
+                          <div class="tmenu" role="menu">
+                            {TRAININGS.filter((t) => !p.trainings.includes(t)).length === 0 ? (
+                              <p class="small muted">Has every training.</p>
+                            ) : (
+                              TRAININGS.filter((t) => !p.trainings.includes(t)).map((t) => (
+                                <form method="post">
+                                  <input type="hidden" name="action" value="add-training" />
+                                  <input type="hidden" name="cid" value={p.cid} />
+                                  <input type="hidden" name="code" value={t} />
+                                  <button type="submit" role="menuitem">{t}</button>
+                                </form>
+                              ))
+                            )}
+                          </div>
+                        </details>
+                      </div>
+                      )}
+                    </td>
+                    <td class="data muted">{p.last_seen ? fmtDate(p.last_seen) : 'Never'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )
+      }
+      <p class="small muted note">
+        People appear here after they log in for the first time, or when you add them by CID. Students see the courses for each training they have, plus courses marked “For everyone”. Mentors and training staff see all courses. <a href="/admin/trainings/">Edit the training categories</a>.
+      </p>
+    </section>
+  </div>
+</Base>
+
+<script>
+  // + Add person: focus the CID box when it opens; close on a click elsewhere.
+  const addp = document.querySelector<HTMLDetailsElement>('details.addp');
+  addp?.addEventListener('toggle', () => addp.open && addp.querySelector<HTMLInputElement>('input[name=cid]')?.focus());
+  document.addEventListener('click', (e) => addp?.open && !(e.target as HTMLElement).closest('details.addp') && (addp.open = false));
+  // Role: save as soon as a new one is picked.
+  document.querySelectorAll<HTMLSelectElement>('select[data-autosave]').forEach((s) => s.addEventListener('change', () => s.form?.requestSubmit()));
+  // The + menu: placed next to its button (the table scrolls sideways, so it can't hang inside it), one open at a time.
+  const menus = [...document.querySelectorAll<HTMLDetailsElement>('details.addt')];
+  const place = (d: HTMLDetailsElement) => {
+    const r = d.querySelector('summary')!.getBoundingClientRect();
+    const m = d.querySelector<HTMLElement>('.tmenu')!;
+    m.style.top = `${Math.min(r.bottom + 4, innerHeight - m.offsetHeight - 8)}px`;
+    m.style.left = `${Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8))}px`;
+  };
+  menus.forEach((d) => d.addEventListener('toggle', () => d.open && (menus.forEach((o) => o !== d && (o.open = false)), place(d))));
+  const closeAll = () => menus.forEach((d) => (d.open = false));
+  document.addEventListener('click', (e) => !(e.target as HTMLElement).closest('details.addt') && closeAll());
+  document.addEventListener('keydown', (e) => e.key === 'Escape' && closeAll());
+  addEventListener('resize', closeAll);
+  document.querySelector('.scroll')?.addEventListener('scroll', closeAll);
+  addEventListener('scroll', () => menus.forEach((d) => d.open && place(d)), { passive: true });
+</script>
+
+<style>
+  /* Role: a coloured pill per role, still a real dropdown underneath. */
+  .app .rolesel {
+    appearance: none;
+    -webkit-appearance: none;
+    width: auto;
+    min-width: 0;
+    height: auto;
+    padding: 0.3rem 1.9rem 0.3rem 0.75rem;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    line-height: 1.3;
+    cursor: pointer;
+    background-image: var(--chevron);
+    background-repeat: no-repeat;
+    background-position: right 0.6rem center;
+    background-size: 0.75rem;
+    transition: border-color 0.12s, box-shadow 0.12s;
+  }
+  .app .rolesel:hover {
+    border-color: currentColor;
+  }
+  .app .rolesel:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+  .app .r-staff {
+    background-color: #0c2134;
+    color: #fff;
+    border-color: var(--rule-strong);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' fill='none' stroke='%23fff' stroke-opacity='.8' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  }
+  .app .r-staff:hover {
+    border-color: #0c2134;
+    box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--rule-strong);
+  }
+  .app .r-mentor {
+    background-color: var(--info-bg);
+    color: var(--info-ink);
+  }
+  .app .r-student {
+    background-color: var(--paper-2);
+    color: var(--ink-2);
+  }
+  .rolesel option {
+    color: var(--ink);
+    background: var(--surface);
+    font-weight: 400;
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    align-items: center;
+    min-width: 10rem;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.15rem;
+    padding: 0.15rem 0.2rem 0.15rem 0.6rem;
+    background: var(--magenta-soft);
+    color: var(--magenta-ink);
+    border-radius: 999px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .chip button {
+    display: inline-grid;
+    place-items: center;
+    width: 1.4rem;
+    height: 1.4rem;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+    opacity: 0.6;
+  }
+  .chip button:hover {
+    opacity: 1;
+    background: rgba(161, 19, 108, 0.12);
+  }
+  .addt summary {
+    list-style: none;
+    display: inline-grid;
+    place-items: center;
+    width: 1.8rem;
+    height: 1.8rem;
+    border: 1px dashed var(--rule-strong);
+    border-radius: 50%;
+    color: var(--ink-3);
+    cursor: pointer;
+  }
+  .addt summary::-webkit-details-marker {
+    display: none;
+  }
+  .addt summary:hover,
+  .addt[open] summary {
+    border-style: solid;
+    color: var(--ink);
+    background: var(--surface);
+  }
+  .tmenu {
+    position: fixed;
+    z-index: 50;
+    min-width: 11rem;
+    max-height: 18rem;
+    overflow-y: auto;
+    padding: 0.3rem;
+    background: var(--surface);
+    border: 1px solid var(--rule-strong);
+    border-radius: 4px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+  }
+  .tmenu p {
+    margin: 0;
+    padding: 0.4rem 0.6rem;
+  }
+  .tmenu button {
+    all: unset;
+    box-sizing: border-box;
+    display: block;
+    width: 100%;
+    padding: 0.45rem 0.6rem;
+    border-radius: 3px;
+    font-size: 0.9rem;
+    cursor: pointer;
+  }
+  .tmenu button:hover,
+  .tmenu button:focus-visible {
+    background: var(--paper);
+  }
+  .tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    justify-content: space-between;
+    align-items: end;
+    margin-bottom: 1.2rem;
+  }
+  .tools .filters {
+    margin-bottom: 0;
+  }
+  .addp {
+    position: relative;
+  }
+  .addp summary {
+    list-style: none;
+    cursor: pointer;
+  }
+  .addp summary::-webkit-details-marker {
+    display: none;
+  }
+  .addpf {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 6px);
+    z-index: 20;
+    width: 19rem;
+    display: grid;
+    gap: 0.7rem;
+    padding: 1rem;
+    background: var(--surface);
+    border: 1px solid var(--rule-strong);
+    border-radius: 4px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+  }
+  .addpf button {
+    justify-self: start;
+  }
+  .addpf p {
+    margin: 0;
+  }
+  @media (max-width: 560px) {
+    .addpf {
+      left: 0;
+      right: auto;
+    }
+  }
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.8rem;
+    align-items: end;
+    margin-bottom: 1.2rem;
+  }
+  .filters .field {
+    min-width: 12rem;
+  }
+  .scroll {
+    overflow-x: auto;
+  }
+  .notice {
+    margin-bottom: 1rem;
+  }
+  .note {
+    margin-top: 1.2rem;
+    max-width: 70ch;
+  }
+</style>

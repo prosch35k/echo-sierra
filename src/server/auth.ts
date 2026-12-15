@@ -4,7 +4,7 @@
  * Login is VATSIM Connect (OAuth 2). After login the user gets a random session id in an
  * HttpOnly cookie; the session row in the database says who it belongs to.
  * Roles (student / mentor / staff) and the trainings a person has are kept by Echo Sierra itself
- * and set by training staff on the People page. CIDs in ADMIN_CIDS are always staff.
+ * and set by training staff on the Access page. CIDs in ADMIN_CIDS are always staff.
  */
 import { env } from 'cloudflare:workers';
 import type { AstroCookies } from 'astro';

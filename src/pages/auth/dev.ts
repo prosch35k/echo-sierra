@@ -27,7 +27,7 @@ export const POST: APIRoute = async ({ request, url, cookies, redirect }) => {
   const training = String(f.get('training') || '') || null;
   if (!cid) return redirect('/login/');
   await signIn(cookies, url.protocol === 'https:', { cid, name, rating: String(f.get('rating') || 'OBS') });
-  // Adds the preset training; ones given on the People page stay.
+  // Adds the preset training; ones given on the Access page stay.
   const d = db();
   await d.batch([
     d.prepare('UPDATE users SET role = ? WHERE cid = ?').bind(role, cid),

@@ -22,6 +22,8 @@ const title = draft ? lesson.title : (lesson.published_title ?? lesson.title);
 const blocks = parseBlocks(draft ? lesson.blocks : lesson.published_blocks);
 const html = renderBlocks(blocks, { simBase: '/sim/', mediaBase: '/media/' });
 const quizzes = blocks.filter((b) => b.type === 'quiz').map((b) => b.id);
+// A lesson with a test is done when the test is passed, so it has no "Mark lesson as done" button.
+const hasTest = blocks.some((b) => b.type === 'quiz' && (b as any).mode === 'test');
 const bookings = blocks.filter((b) => b.type === 'booking').map((b) => b.id);
 
 const ol = await outline(course.id, u.cid, false, u.role === 'staff', u.role === 'student');
@@ -84,9 +86,15 @@ const firstNeeded = locked.length ? all.find((l) => l.title === locked[0]) : nul
       <div class="lesson-body" set:html={html} />
 
       <footer class="lesson-foot">
-        <button type="button" class={`btn btn-small ${done ? 'btn-quiet' : 'btn-primary'}`} id="done" data-done={done ? '1' : '0'} data-lesson={lesson.id} title="Click again to undo">
-          <Fragment set:html={done ? `${ICONS.check(16)} Done` : 'Mark lesson as done'} />
-        </button>
+        {hasTest ? (
+          <p class={`testdone small${done ? ' is-done' : ''}`}>
+            {done ? <Fragment set:html={`${ICONS.check(16)} Done`} /> : 'Done when you pass the test'}
+          </p>
+        ) : (
+          <button type="button" class={`btn btn-small ${done ? 'btn-quiet' : 'btn-primary'}`} id="done" data-done={done ? '1' : '0'} data-lesson={lesson.id} title="Click again to undo">
+            <Fragment set:html={done ? `${ICONS.check(16)} Done` : 'Mark lesson as done'} />
+          </button>
+        )}
         <nav class="pn" aria-label="Lessons">
           {prev && <a class="prev" href={`/learn/${course.slug}/${prev.slug}/`}><Fragment set:html={ICONS.arrowLeft(16)} /><span><small>Previous</small>{prev.title}</span></a>}
           {next && <a class="next" href={`/learn/${course.slug}/${next.slug}/`}><span><small>Next</small>{next.title}</span><Fragment set:html={ICONS.arrowRight(16)} /></a>}
@@ -233,6 +241,17 @@ const firstNeeded = locked.length ? all.find((l) => l.title === locked[0]) : nul
 <style>
   .pos {
     margin-top: 0.8rem;
+  }
+  .testdone {
+    margin: 0;
+    color: var(--ink-3);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+  .testdone.is-done {
+    color: var(--ok-ink);
+    font-weight: 600;
   }
   #done {
     gap: 0.4rem;

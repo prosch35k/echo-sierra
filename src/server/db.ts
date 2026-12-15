@@ -230,6 +230,21 @@ const MIGRATIONS: string[] = [
   ALTER TABLE lessons ADD COLUMN requires TEXT NOT NULL DEFAULT '[]';
   ALTER TABLE sections ADD COLUMN requires TEXT NOT NULL DEFAULT '[]'
   `,
+  // 14: a to-do list shared by all training staff
+  `
+  CREATE TABLE staff_todos (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    text TEXT NOT NULL,
+    assignee INTEGER,
+    due TEXT,
+    position REAL NOT NULL DEFAULT 0,
+    done_at INTEGER,
+    done_by INTEGER,
+    created_by INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  )
+  `,
 ];
 
 let ready: Promise<void> | null = null;

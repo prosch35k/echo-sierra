@@ -26,7 +26,7 @@ Exercises and quizzes here are practice: they don't count as training sessions w
 | Mark tests (`/admin/marking/`) | | ✓ | ✓ |
 | Edit courses, lessons, people, trainings | | | ✓ |
 
-Roles and trainings are set on **People** (`/admin/people/`). Give a student a training with the **+** next to their name, like a Discord role; they can have several. You can add people by CID before they've logged in. The list of trainings is edited on **Trainings** (`/admin/trainings/`).
+Roles and trainings are set on **Access** (`/admin/access/`). Give a student a training with the **+** next to their name, like a Discord role; they can have several. You can add people by CID before they've logged in. The list of trainings is edited on **Training categories** (`/admin/trainings/`).
 
 CIDs in `ADMIN_CIDS` (`cloudflare.config.ts`, or the GitHub variable) are always training staff, so someone can get in the first time.
 

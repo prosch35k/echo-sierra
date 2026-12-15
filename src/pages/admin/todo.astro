@@ -1,0 +1,361 @@
+---
+/** A to-do list shared by all training staff. Changes show up for everyone within a few seconds. */
+import Base from '../../layouts/Base.astro';
+import '../../styles/app.css';
+export const prerender = false;
+
+const u = Astro.locals.user;
+if (!u) return Astro.redirect('/login/?next=' + encodeURIComponent(Astro.url.pathname));
+if (u.role !== 'staff') return new Response('Only training staff can see this page.', { status: 403 });
+---
+
+<Base title="Staff to-do · Echo Sierra" user={u}>
+  <div class="app">
+    <header class="page-head wrap narrow tight">
+      <h1>Staff to-do</h1>
+      <p class="lede muted">One list for all training staff. Everyone sees the same items, and changes appear for the others within a few seconds.</p>
+    </header>
+    <section class="section wrap narrow">
+      <form class="td-add" id="td-add" autocomplete="off">
+        <label class="sr-only" for="td-text">New item</label>
+        <input id="td-text" type="text" maxlength="1000" placeholder="What needs doing?" required />
+        <label class="td-opt">
+          <span class="sr-only">Who does it</span>
+          <select id="td-who"><option value="">Anyone</option></select>
+        </label>
+        <label class="td-opt">
+          <span class="sr-only">Due date</span>
+          <input id="td-due" type="date" title="Due date (optional)" />
+        </label>
+        <button class="btn btn-primary btn-small" type="submit">Add</button>
+      </form>
+      <p class="small muted" id="td-msg" role="status" aria-live="polite"></p>
+      <ol class="td-list" id="td-open" aria-label="To do"></ol>
+      <p class="empty small muted" id="td-empty" hidden>Nothing to do. Add the first item above.</p>
+      <details class="td-done" id="td-donebox" hidden>
+        <summary><span id="td-donecount"></span></summary>
+        <ol class="td-list done" id="td-donelist" aria-label="Done"></ol>
+        <button type="button" class="linkish small" id="td-clear">Remove all done items</button>
+      </details>
+    </section>
+  </div>
+</Base>
+
+<script>
+  import Sortable from 'sortablejs';
+  import { ICONS } from '../../lib/icons';
+  type Item = { id: number; text: string; assignee: number | null; assignee_name: string; due: string | null; done_at: number | null; done_name: string; created_name: string; created_at: number };
+  type Data = { items: Item[]; staff: { cid: number; name: string }[]; v: string };
+  const $ = (id: string) => document.getElementById(id)!;
+  const esc = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+  const MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+  const day = (d: string) => `${d.slice(8, 10)} ${MON[Number(d.slice(5, 7)) - 1]}`;
+  const when = (t: number) => {
+    const d = new Date(t * 1000);
+    return `${String(d.getUTCDate()).padStart(2, '0')} ${MON[d.getUTCMonth()]} ${String(d.getUTCHours()).padStart(2, '0')}${String(d.getUTCMinutes()).padStart(2, '0')}Z`;
+  };
+  const today = new Date().toISOString().slice(0, 10);
+  let data: Data = { items: [], staff: [], v: '' };
+  let editing: number | null = null;
+  let busy = false;
+
+  const api = async (body?: object) => {
+    const r = await fetch('/api/admin/todo', body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+    if (!r.ok) throw new Error((await r.text()) || 'Something went wrong');
+    return (await r.json()) as Data;
+  };
+  const act = async (body: object) => {
+    busy = true;
+    try {
+      data = await api(body);
+      $('td-msg').textContent = '';
+      draw();
+    } catch (e) {
+      $('td-msg').textContent = (e as Error).message;
+    } finally {
+      busy = false;
+    }
+  };
+  const whoOptions = (sel: number | null) =>
+    `<option value="">Anyone</option>${data.staff.map((s) => `<option value="${s.cid}"${s.cid === sel ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}`;
+
+  const row = (i: Item) => {
+    const late = !i.done_at && i.due && i.due < today;
+    if (editing === i.id)
+      return `<li class="td-item editing" data-id="${i.id}"><form class="td-edit">
+        <input type="text" name="text" value="${esc(i.text)}" maxlength="1000" required aria-label="Item">
+        <select name="who" aria-label="Who does it">${whoOptions(i.assignee)}</select>
+        <input type="date" name="due" value="${i.due ?? ''}" aria-label="Due date">
+        <button class="btn btn-primary btn-small" type="submit">Save</button>
+        <button class="linkish small" type="button" data-cancel>Cancel</button></form></li>`;
+    return `<li class="td-item${i.done_at ? ' is-done' : ''}" data-id="${i.id}">
+      ${i.done_at ? '' : `<span class="td-grip" aria-hidden="true">${ICONS.grip(16)}</span>`}
+      <label class="td-check"><input type="checkbox" data-toggle ${i.done_at ? 'checked' : ''} aria-label="Done: ${esc(i.text)}"><span class="td-box" aria-hidden="true">${ICONS.check(14)}</span></label>
+      <div class="td-main"><span class="td-text">${esc(i.text)}</span>
+        <span class="td-meta small">${[
+          i.assignee ? `<span class="td-who">${esc(i.assignee_name)}</span>` : '',
+          i.due ? `<span class="td-due${late ? ' late' : ''}">${late ? 'Overdue · ' : 'Due '}${day(i.due)}</span>` : '',
+          i.done_at ? `<span class="muted">Done by ${esc(i.done_name)}, ${when(i.done_at)}</span>` : `<span class="muted">Added by ${esc(i.created_name)}</span>`,
+        ]
+          .filter(Boolean)
+          .join('')}</span></div>
+      <span class="td-tools">${i.done_at ? '' : `<button type="button" class="td-btn" data-edit aria-label="Edit">Edit</button>`}<button type="button" class="td-btn del" data-del aria-label="Delete">${ICONS.trash(16)}</button></span>
+    </li>`;
+  };
+
+  const draw = () => {
+    const open = data.items.filter((i) => !i.done_at);
+    const done = data.items.filter((i) => i.done_at);
+    $('td-open').innerHTML = open.map(row).join('');
+    $('td-empty').hidden = open.length > 0;
+    $('td-donebox').hidden = done.length === 0;
+    $('td-donecount').textContent = `Done (${done.length})`;
+    $('td-donelist').innerHTML = done.map(row).join('');
+    const who = $('td-who') as HTMLSelectElement;
+    const keep = who.value;
+    who.innerHTML = whoOptions(null);
+    who.value = keep;
+    const e = document.querySelector<HTMLInputElement>('.td-edit input[name="text"]');
+    if (e && document.activeElement?.closest('.td-edit') == null) e.focus();
+  };
+
+  // Adding
+  $('td-add').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const text = ($('td-text') as HTMLInputElement).value.trim();
+    if (!text || busy) return;
+    const btn = $('td-add').querySelector('button')!;
+    btn.disabled = true;
+    await act({ action: 'add', text, assignee: Number(($('td-who') as HTMLSelectElement).value) || null, due: ($('td-due') as HTMLInputElement).value || null });
+    btn.disabled = false;
+    ($('td-text') as HTMLInputElement).value = '';
+    ($('td-due') as HTMLInputElement).value = '';
+    ($('td-who') as HTMLSelectElement).value = '';
+    ($('td-text') as HTMLInputElement).focus();
+  });
+
+  // Ticking, editing, deleting
+  document.addEventListener('change', (e) => {
+    const t = e.target as HTMLInputElement;
+    if (t.matches('[data-toggle]')) act({ action: 'toggle', id: Number(t.closest('li')!.dataset.id) });
+  });
+  document.addEventListener('click', (e) => {
+    const t = e.target as HTMLElement;
+    const li = t.closest<HTMLElement>('.td-item');
+    if (!li) return;
+    const id = Number(li.dataset.id);
+    if (t.closest('[data-edit]')) {
+      editing = id;
+      draw();
+    } else if (t.closest('[data-cancel]')) {
+      editing = null;
+      draw();
+    } else if (t.closest('[data-del]') && confirm('Delete this item for everyone?')) act({ action: 'delete', id });
+  });
+  document.addEventListener('submit', (e) => {
+    const f = (e.target as HTMLElement).closest<HTMLFormElement>('.td-edit');
+    if (!f) return;
+    e.preventDefault();
+    const id = Number(f.closest('li')!.dataset.id);
+    editing = null;
+    act({ action: 'edit', id, text: (f.elements.namedItem('text') as HTMLInputElement).value, assignee: Number((f.elements.namedItem('who') as HTMLSelectElement).value) || null, due: (f.elements.namedItem('due') as HTMLInputElement).value || null });
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && editing !== null) {
+      editing = null;
+      draw();
+    }
+  });
+  $('td-clear').addEventListener('click', () => confirm('Remove all done items for everyone?') && act({ action: 'clear-done' }));
+
+  // Dragging to reorder
+  Sortable.create($('td-open'), {
+    handle: '.td-grip',
+    forceFallback: true,
+    fallbackTolerance: 3,
+    animation: 150,
+    onEnd: () => act({ action: 'reorder', order: [...$('td-open').children].map((li) => Number((li as HTMLElement).dataset.id)) }),
+  });
+
+  // Kept in step with the other staff: check for changes every few seconds, and when coming back to the tab.
+  const refresh = async () => {
+    if (busy || editing !== null || document.querySelector('.sortable-chosen')) return;
+    try {
+      const fresh = await api();
+      if (fresh.v !== data.v) {
+        data = fresh;
+        draw();
+      }
+    } catch {}
+  };
+  setInterval(() => document.visibilityState === 'visible' && refresh(), 5000);
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && refresh());
+  api().then((d) => {
+    data = d;
+    draw();
+  });
+</script>
+
+<style>
+  .tight {
+    padding-block: clamp(1.25rem, 0.75rem + 1.5vw, 2rem) 1rem;
+  }
+  .td-add {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+    padding: 0.7rem;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+  }
+  .app .td-add #td-text {
+    flex: 1 1 16rem;
+    min-width: 0;
+  }
+  .app .td-opt select,
+  .app .td-opt input {
+    width: auto;
+  }
+  .td-list {
+    list-style: none;
+    margin: 0.8rem 0 0;
+    padding: 0;
+    display: grid;
+    gap: 0.4rem;
+  }
+  :global(.td-item) {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.6rem;
+    padding: 0.65rem 0.6rem 0.65rem 0.5rem;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 5px;
+  }
+  :global(.td-item.is-done) {
+    background: transparent;
+  }
+  :global(.td-item.is-done .td-text) {
+    text-decoration: line-through;
+    color: var(--ink-3);
+  }
+  :global(.td-grip) {
+    color: var(--ink-3);
+    cursor: grab;
+    display: inline-flex;
+    padding-top: 0.15rem;
+    touch-action: none;
+  }
+  :global(.td-check) {
+    position: relative;
+    display: inline-flex;
+    padding-top: 0.05rem;
+    cursor: pointer;
+  }
+  :global(.td-check input) {
+    position: absolute;
+    opacity: 0;
+    width: 1.3rem;
+    height: 1.3rem;
+    margin: 0;
+    cursor: pointer;
+  }
+  :global(.td-box) {
+    display: inline-grid;
+    place-items: center;
+    width: 1.3rem;
+    height: 1.3rem;
+    border: 1.5px solid var(--rule-strong);
+    border-radius: 4px;
+    color: transparent;
+    background: var(--surface);
+  }
+  :global(.td-check input:checked + .td-box) {
+    background: var(--ok-strong);
+    border-color: var(--ok-strong);
+    color: var(--on-strong);
+  }
+  :global(.td-check input:focus-visible + .td-box) {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+  :global(.td-main) {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    gap: 0.2rem;
+  }
+  :global(.td-text) {
+    overflow-wrap: anywhere;
+    line-height: 1.4;
+  }
+  :global(.td-meta) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.8rem;
+  }
+  :global(.td-who) {
+    font-weight: 600;
+    color: var(--info-ink);
+  }
+  :global(.td-due) {
+    font-weight: 600;
+    color: var(--ink-2);
+  }
+  :global(.td-due.late) {
+    color: var(--bad-ink);
+  }
+  :global(.td-tools) {
+    display: inline-flex;
+    gap: 0.2rem;
+  }
+  :global(.td-btn) {
+    border: 0;
+    background: none;
+    border-radius: 3px;
+    padding: 0.2rem 0.4rem;
+    font: inherit;
+    font-size: var(--step--1);
+    color: var(--ink-2);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+  }
+  :global(.td-btn:hover) {
+    background: var(--hover);
+  }
+  :global(.td-btn.del) {
+    color: var(--bad-ink);
+  }
+  :global(.td-edit) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+    width: 100%;
+  }
+  :global(.app .td-edit input[name='text']) {
+    flex: 1 1 14rem;
+    min-width: 0;
+  }
+  :global(.app .td-edit select),
+  :global(.app .td-edit input[type='date']) {
+    width: auto;
+  }
+  .td-done {
+    margin-top: 1.4rem;
+  }
+  .td-done summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--ink-2);
+  }
+  .td-done .linkish {
+    margin-top: 0.6rem;
+  }
+  .empty {
+    margin-top: 1rem;
+  }
+</style>

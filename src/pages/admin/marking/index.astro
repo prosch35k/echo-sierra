@@ -14,7 +14,7 @@ const tab = Astro.url.searchParams.get('tab') === 'results' ? 'results' : 'todo'
 const q = (Astro.url.searchParams.get('q') ?? '').trim();
 const { results: rows } = await db()
   .prepare(
-    `SELECT a.id, a.cid, a.status, a.score, a.total, a.submitted_at, a.marked_at, a.mode,
+    `SELECT a.id, a.cid, a.status, a.score, a.total, a.submitted_at, a.marked_at, a.mode, a.passed,
        coalesce(nullif(u.name, ''), 'CID ' || u.cid) AS name, l.title AS lesson, c.title AS course, c.slug AS cslug, l.slug AS lslug,
        coalesce(nullif(m.name, ''), '') AS marker
      FROM test_attempts a JOIN users u ON u.cid = a.cid JOIN lessons l ON l.id = a.lesson_id JOIN courses c ON c.id = l.course_id
@@ -24,7 +24,7 @@ const { results: rows } = await db()
      ORDER BY ${tab === 'todo' ? 'a.submitted_at' : 'a.submitted_at DESC'} LIMIT 300`,
   )
   .bind(q)
-  .all<{ id: number; cid: number; status: string; score: number | null; total: number; submitted_at: number; marked_at: number | null; name: string; lesson: string; course: string; marker: string }>();
+  .all<{ id: number; cid: number; status: string; passed: number | null; score: number | null; total: number; submitted_at: number; marked_at: number | null; name: string; lesson: string; course: string; marker: string }>();
 const todo = (await db().prepare("SELECT count(*) n FROM test_attempts WHERE status = 'submitted' AND preview = 0").first<{ n: number }>())!.n;
 const M = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 const when = (t: number | null) => {
@@ -63,13 +63,13 @@ const pct = (s: number | null, t: number) => (s === null ? '' : `${t ? Math.roun
               </thead>
               <tbody>
                 {rows.map((r) => (
-                  <tr>
+                  <tr class:list={[r.status === 'marked' && r.passed === 0 && 'failed', r.status === 'marked' && r.passed === 1 && 'passed']}>
                     <td><b>{r.name}</b><br /><span class="data small muted">{r.cid}</span></td>
                     <td>{r.lesson}<br /><span class="small muted">{r.course}</span></td>
                     <td class="data small">{when(r.submitted_at)}</td>
                     {tab === 'results' && (
                       <td class="small">
-                        {r.status === 'submitted' ? <span class="muted">Waiting for marking</span> : <b>{pct(r.score, r.total)}</b>}
+                        {r.status === 'submitted' ? <span class="muted">Waiting for marking</span> : <><b>{pct(r.score, r.total)}</b>{r.passed === 0 && <span class="res no"> · Not passed</span>}{r.passed === 1 && <span class="res ok"> · Passed</span>}</>}
                         {r.marker && <><br /><span class="muted">Marked by {r.marker}</span></>}
                       </td>
                     )}
@@ -129,5 +129,18 @@ const pct = (s: number | null, t: number) => (s === null ? '' : `${t ? Math.roun
   }
   .scroll {
     overflow-x: auto;
+  }
+  /* Results that didn't reach the pass mark */
+  tr.failed td {
+    background: var(--bad-bg);
+  }
+  .res {
+    font-weight: 600;
+  }
+  .res.no {
+    color: var(--bad-ink);
+  }
+  .res.ok {
+    color: var(--ok-ink);
   }
 </style>
