@@ -7,8 +7,10 @@ interface Props {
   course: string;
   depth?: number;
   numbers: Map<number, number>;
+  /** Mentors and staff see which lessons have conditions; students only see a lock while it applies. */
+  staffView?: boolean;
 }
-const { items, course, depth = 0, numbers } = Astro.props;
+const { items, course, depth = 0, numbers, staffView = false } = Astro.props;
 const visible = items.filter((i) => i.kind === 'lesson' || i.lessons > 0);
 ---
 
@@ -26,7 +28,7 @@ const visible = items.filter((i) => i.kind === 'lesson' || i.lessons > 0);
             <a href={`/learn/${course}/${i.slug}/`}>
               {i.title}
               {!!(i.hidden || i.hiddenByParent) && <span class="hidtag">Hidden</span>}
-              {!!i.needs?.length && <span class="hidtag" title={`Students must complete first: ${i.needs.join(', ')}`}>Locked until {i.needs.join(', ')}</span>}
+              {staffView && !!i.needs?.length && <span class="hidtag" title={`Students must complete first: ${i.needs.join(', ')}`}>Locked until {i.needs.join(', ')}</span>}
             </a>
           )}
           <span class="meta data small">
@@ -45,13 +47,13 @@ const visible = items.filter((i) => i.kind === 'lesson' || i.lessons > 0);
         <li class={`sec${i.lessons > 0 && i.done === i.lessons ? ' alldone' : ''}`}>
           <details open>
             <summary class={`sh h${depth}`}>
-              <span class="st"><Fragment set:html={ICONS.chevron(depth === 0 ? 18 : 16)} />{i.title}{!!i.hidden && !i.hiddenByParent && <span class="hidtag">Hidden</span>}{!!i.needs?.length && !i.locked?.length && <span class="hidtag" title={`Students must complete first: ${i.needs.join(', ')}`}>Locked until {i.needs.join(', ')}</span>}{i.done === i.lessons && <Fragment set:html={ICONS.check(depth === 0 ? 20 : 18)} />}</span>
+              <span class="st"><Fragment set:html={ICONS.chevron(depth === 0 ? 18 : 16)} />{i.title}{!!i.hidden && !i.hiddenByParent && <span class="hidtag">Hidden</span>}{staffView && !!i.needs?.length && !i.locked?.length && <span class="hidtag" title={`Students must complete first: ${i.needs.join(', ')}`}>Locked until {i.needs.join(', ')}</span>}{i.done === i.lessons && <Fragment set:html={ICONS.check(depth === 0 ? 20 : 18)} />}</span>
               <span class="data small muted">{i.done} / {i.lessons}</span>
             </summary>
             {!!i.locked?.length && !i.lockedByParent && (
               <p class="sec-lock"><Fragment set:html={ICONS.lock(15)} /> Opens when you've completed {i.locked.join(', ')}.</p>
             )}
-            <Astro.self items={i.items} course={course} depth={depth + 1} numbers={numbers} />
+            <Astro.self staffView={staffView} items={i.items} course={course} depth={depth + 1} numbers={numbers} />
           </details>
         </li>
       ),

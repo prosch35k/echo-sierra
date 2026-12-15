@@ -33,7 +33,7 @@ const done = lessons.filter((l) => l.done).length;
         lessons.length === 0 ? (
           <div class="empty"><p>No published lessons yet.</p></div>
         ) : (
-          <div class="outline"><CourseOutline items={tree} course={course.slug} numbers={numbers} /></div>
+          <div class="outline"><CourseOutline items={tree} course={course.slug} numbers={numbers} staffView={u.role !== 'student'} /></div>
         )
       }
     </section>
