@@ -4,6 +4,7 @@ import '../../../styles/app.css';
 import { db } from '../../../server/db';
 import { fmtDate, type LessonRow, type Course } from '../../../server/courses';
 import { parseBlocks, SCENARIOS } from '../../../server/blocks';
+import { ICONS } from '../../../lib/icons';
 export const prerender = false;
 
 const u = Astro.locals.user;
@@ -45,6 +46,7 @@ const state = {
         <p class="crumb data"><a href="/admin/courses/">Edit courses</a> / <a href={`/admin/courses/?c=${course.id}`}>{course.title}</a></p>
         <div class="acts">
           <span class="status small" id="status" aria-live="polite"></span>
+          <a class="viewpage small" id="viewpage" title="The lesson as students see it">View lesson page<Fragment set:html={ICONS.arrowRight(14)} /></a>
           <a class="btn btn-quiet btn-small" id="preview" target="_blank" rel="noopener">Preview</a>
           <button class="btn btn-quiet btn-small" id="save" type="button">Save draft</button>
           <button class="btn btn-primary btn-small" id="publish" type="button">Publish</button>
@@ -192,6 +194,10 @@ const state = {
         : '<b class="st changed">Published, with changes.</b> Students see the last published version until you publish again.';
     $('#unpublish').hidden = !published;
     ($('#preview') as HTMLAnchorElement).href = `/learn/${S.course.slug}/${slug}/?draft`;
+    // The published page; a lesson that has never been published has none yet.
+    const vp = $('#viewpage') as HTMLAnchorElement;
+    vp.href = `/learn/${S.course.slug}/${slug}/`;
+    vp.hidden = !published;
     $('#revs').innerHTML = S.revisions.length
       ? S.revisions
           .map(
@@ -684,6 +690,25 @@ const state = {
     align-items: center;
     justify-content: space-between;
     padding-block: 0.7rem;
+  }
+  .viewpage {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    margin-right: 0.4rem;
+    font-weight: 600;
+    color: var(--ink);
+    text-decoration: underline;
+    text-decoration-color: var(--rule-strong);
+    text-underline-offset: 0.2em;
+    white-space: nowrap;
+  }
+  .viewpage:hover {
+    color: var(--magenta);
+    text-decoration-color: currentColor;
+  }
+  .viewpage[hidden] {
+    display: none;
   }
   .edbar .crumb {
     margin: 0;
