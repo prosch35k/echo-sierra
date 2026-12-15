@@ -19,7 +19,7 @@ const done = lessons.filter((l) => l.done).length;
 <Base title={`${course.title} · Echo Sierra`} user={u}>
   <div class="app">
     <header class="page-head wrap narrow">
-      <p class="crumb data"><a href="/learn/">Courses</a> / {course.training || 'For everyone'}</p>
+      <p class="crumb data"><a href="/learn/">My courses</a> / {course.training || 'For everyone'}</p>
       <h1>{course.title}</h1>
       {course.summary && <p class="lede muted">{course.summary}</p>}
       <div class="head-row">

@@ -197,9 +197,6 @@ if (u.role !== 'staff') return new Response('Only training staff can see this pa
 </script>
 
 <style>
-  .tight {
-    padding-block: clamp(1.25rem, 0.75rem + 1.5vw, 2rem) 1rem;
-  }
   .td-add {
     display: flex;
     flex-wrap: wrap;
@@ -216,7 +213,20 @@ if (u.role !== 'staff') return new Response('Only training staff can see this pa
   }
   .app .td-opt select,
   .app .td-opt input {
-    width: auto;
+    width: 10.5rem;
+  }
+  .td-add .btn {
+    min-height: 2.45rem;
+    padding-inline: 1.1rem;
+  }
+  @media (max-width: 640px) {
+    .td-opt {
+      flex: 1 1 9rem;
+    }
+    .app .td-opt select,
+    .app .td-opt input {
+      width: 100%;
+    }
   }
   .td-list {
     list-style: none;

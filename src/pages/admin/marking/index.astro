@@ -57,7 +57,7 @@ const pct = (s: number | null, t: number) => (s === null ? '' : `${t ? Math.roun
           <div class="empty"><p>{tab === 'todo' ? 'Nothing to mark. Well done.' : 'No results yet.'}</p></div>
         ) : (
           <div class="scroll">
-            <table class="list">
+            <table class="list stack">
               <thead>
                 <tr><th>Student</th><th>Test</th><th>Handed in</th>{tab === 'results' && <th>Result</th>}<th></th></tr>
               </thead>
@@ -65,15 +65,15 @@ const pct = (s: number | null, t: number) => (s === null ? '' : `${t ? Math.roun
                 {rows.map((r) => (
                   <tr class:list={[r.status === 'marked' && r.passed === 0 && 'failed', r.status === 'marked' && r.passed === 1 && 'passed']}>
                     <td><b>{r.name}</b><br /><span class="data small muted">{r.cid}</span></td>
-                    <td>{r.lesson}<br /><span class="small muted">{r.course}</span></td>
-                    <td class="data small">{when(r.submitted_at)}</td>
+                    <td data-label="Test">{r.lesson}<br /><span class="small muted">{r.course}</span></td>
+                    <td class="data small" data-label="Handed in">{when(r.submitted_at)}</td>
                     {tab === 'results' && (
-                      <td class="small">
+                      <td class="small" data-label="Result">
                         {r.status === 'submitted' ? <span class="muted">Waiting for marking</span> : <><b>{pct(r.score, r.total)}</b>{r.passed === 0 && <span class="res no"> · Not passed</span>}{r.passed === 1 && <span class="res ok"> · Passed</span>}</>}
                         {r.marker && <><br /><span class="muted">Marked by {r.marker}</span></>}
                       </td>
                     )}
-                    <td><a class="btn btn-small btn-quiet" href={`/admin/marking/${r.id}/`}>{r.status === 'submitted' ? 'Mark' : 'Open'}</a></td>
+                    <td class="act"><a class="btn btn-small btn-quiet" href={`/admin/marking/${r.id}/`}>{r.status === 'submitted' ? 'Mark' : 'Open'}</a></td>
                   </tr>
                 ))}
               </tbody>
@@ -86,9 +86,6 @@ const pct = (s: number | null, t: number) => (s === null ? '' : `${t ? Math.roun
 </Base>
 
 <style>
-  .tight {
-    padding-block: clamp(1.25rem, 0.75rem + 1.5vw, 2rem) 1rem;
-  }
   .mk-top {
     display: flex;
     flex-wrap: wrap;
@@ -133,6 +130,14 @@ const pct = (s: number | null, t: number) => (s === null ? '' : `${t ? Math.roun
   /* Results that didn't reach the pass mark */
   tr.failed td {
     background: var(--bad-bg);
+  }
+  @media (max-width: 640px) {
+    tr.failed {
+      background: var(--bad-bg);
+    }
+    tr.failed td {
+      background: none;
+    }
   }
   .res {
     font-weight: 600;

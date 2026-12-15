@@ -364,6 +364,7 @@ const hidden = (action: string, extra: Record<string, string | number> = {}) =>
   .d0 {
     display: grid;
     gap: 1rem;
+    grid-template-columns: minmax(0, 1fr);
   }
   .d0 > .as,
   .d0 > .al {
@@ -468,7 +469,11 @@ const hidden = (action: string, extra: Record<string, string | number> = {}) =>
   }
   @media (max-width: 760px) {
     .al {
-      grid-template-columns: 1fr auto auto auto;
+      grid-template-columns: minmax(0, 1fr) auto auto auto;
+      column-gap: 0;
+    }
+    .al .lt {
+      overflow-wrap: anywhere;
     }
     .al .lockb {
       grid-column: 2;
@@ -486,7 +491,12 @@ const hidden = (action: string, extra: Record<string, string | number> = {}) =>
     }
     .ash {
       flex-wrap: nowrap;
-      gap: 0.2rem;
+      gap: 0;
+      padding-right: 0.25rem;
+    }
+    .ash .tool,
+    .ash .grip {
+      width: 1.85rem;
     }
     .ren {
       min-width: 0;

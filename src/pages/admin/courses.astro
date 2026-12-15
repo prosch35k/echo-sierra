@@ -1003,8 +1003,10 @@ const today = new Date().toISOString().slice(0, 10);
     background: var(--surface);
   }
   .clist a[aria-current='page'] {
-    background: var(--surface);
-    box-shadow: inset 3px 0 0 var(--magenta);
+    background: var(--magenta-tint, var(--surface));
+    color: var(--magenta-ink);
+    outline: 1px solid var(--magenta);
+    outline-offset: -1px;
   }
   .stack {
     display: grid;
@@ -1016,6 +1018,7 @@ const today = new Date().toISOString().slice(0, 10);
   }
   .main {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.9rem;
   }
   .main .panel {
@@ -1041,9 +1044,6 @@ const today = new Date().toISOString().slice(0, 10);
   .forl a {
     font-weight: 400;
     color: var(--ink-3);
-  }
-  .tight {
-    padding-block: clamp(1.25rem, 0.75rem + 1.5vw, 2rem) 1rem;
   }
   .cform textarea {
     min-height: 0;
@@ -1261,7 +1261,7 @@ const today = new Date().toISOString().slice(0, 10);
   @media (max-width: 860px) {
     .grid,
     .grid.has-amend {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
     }
     .amend {
       grid-column: auto;

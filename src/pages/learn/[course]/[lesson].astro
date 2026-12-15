@@ -57,7 +57,7 @@ const firstNeeded = locked.length ? all.find((l) => l.title === locked[0]) : nul
     }
     <header class="page-head wrap narrow">
       <p class="crumb data">
-        <a href="/learn/">Courses</a> / <a href={`/learn/${course.slug}/`}>{course.title}</a>
+        <a href="/learn/">My courses</a> / <a href={`/learn/${course.slug}/`}>{course.title}</a>
         {trail.map((t) => ` / ${t}`)}
       </p>
       <h1>{title}</h1>
@@ -322,6 +322,21 @@ const firstNeeded = locked.length ? all.find((l) => l.title === locked[0]) : nul
   }
   .pn .next span {
     text-align: right;
+  }
+  @media (max-width: 640px) {
+    .pn {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+    }
+    .pn a {
+      max-width: none;
+    }
+    .pn .next {
+      grid-column: 2;
+      justify-content: flex-end;
+    }
   }
   .pn small {
     font: 500 0.75rem var(--font-body);

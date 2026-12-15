@@ -23,8 +23,9 @@
   color: var(--bad-ink);
 }
 
+/* Every app page starts at the same height under the header */
 .page-head {
-  padding-block: clamp(2rem, 1rem + 3vw, 3.5rem) var(--space-m);
+  padding-block: clamp(1.25rem, 0.75rem + 1.5vw, 2rem) 1.1rem;
 }
 .crumb {
   color: var(--ink-3);
@@ -101,18 +102,39 @@
 .app input[type='text'],
 .app input[type='number'],
 .app input[type='url'],
+.app input[type='search'],
+.app input[type='date'],
+.app input[type='email'],
 .app input:not([type]),
 .app select,
 .app textarea {
   font: inherit;
   font-weight: 400;
   font-size: 0.95rem;
+  line-height: 1.4;
   color: var(--ink);
   background: var(--surface);
   border: 1px solid var(--rule-strong);
   border-radius: 3px;
   padding: 0.45rem 0.6rem;
   width: 100%;
+}
+/* One height for every single-line control, so fields, menus, dates and buttons line up in a row */
+.app input:not([type='checkbox'], [type='radio'], [type='file'], [type='range']),
+.app select {
+  min-height: 2.45rem;
+}
+.app input[type='date'] {
+  font-variant-numeric: tabular-nums;
+}
+.app input[type='date']::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0.6;
+}
+.app input::placeholder,
+.app textarea::placeholder {
+  color: var(--ink-3);
+  opacity: 1;
 }
 .app textarea {
   resize: vertical;
@@ -1309,4 +1331,45 @@ button.mq-sum:focus-visible {
 }
 .mq-items {
   grid-template-columns: minmax(0, 1fr);
+}
+
+/* Tables marked .stack turn into one card per row on phones, each cell labelled */
+@media (max-width: 640px) {
+  .app table.stack thead {
+    display: none;
+  }
+  .app table.stack,
+  .app table.stack tbody {
+    display: block;
+  }
+  .app table.stack tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.55rem 1rem;
+    padding: 0.85rem 0.25rem;
+    border-bottom: 1px solid var(--rule);
+  }
+  .app table.stack td {
+    display: block;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+  }
+  .app table.stack td:first-child {
+    grid-column: 1 / -1;
+  }
+  .app table.stack td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font: 500 0.72rem var(--font-body);
+    letter-spacing: 0;
+    color: var(--ink-3);
+    margin-bottom: 0.15rem;
+  }
+  .app table.stack td.act {
+    grid-column: 1 / -1;
+  }
+  .app .scroll:has(> table.stack) {
+    overflow: visible;
+  }
 }

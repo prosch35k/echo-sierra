@@ -110,7 +110,7 @@ const people = rows.map((r) => ({ ...r, trainings: splitTrainings(r.trainings), 
           <div class="empty"><p>No one matches.</p></div>
         ) : (
           <div class="scroll">
-            <table class="list">
+            <table class="list stack">
               <thead>
                 <tr><th>Name</th><th>CID</th><th>Rating</th><th>Role</th><th>Trainings</th><th>Last seen</th></tr>
               </thead>
@@ -118,9 +118,9 @@ const people = rows.map((r) => ({ ...r, trainings: splitTrainings(r.trainings), 
                 {people.map((p) => (
                   <tr id={`p${p.cid}`}>
                     <td>{p.name ? <b>{p.name}</b> : <span class="muted">Not logged in yet</span>}</td>
-                    <td class="data">{p.cid}</td>
-                    <td class="data">{p.rating}</td>
-                    <td>
+                    <td class="data" data-label="CID">{p.cid}</td>
+                    <td class="data" data-label="Rating">{p.rating}</td>
+                    <td data-label="Role">
                       <form method="post">
                         <input type="hidden" name="action" value="role" />
                         <input type="hidden" name="cid" value={p.cid} />
@@ -130,7 +130,7 @@ const people = rows.map((r) => ({ ...r, trainings: splitTrainings(r.trainings), 
                         <noscript><button class="btn btn-quiet btn-small" type="submit">Save</button></noscript>
                       </form>
                     </td>
-                    <td>
+                    <td data-label="Trainings">
                       {p.role === 'staff' ? (
                         <span class="small muted">All courses</span>
                       ) : (
@@ -164,7 +164,7 @@ const people = rows.map((r) => ({ ...r, trainings: splitTrainings(r.trainings), 
                       </div>
                       )}
                     </td>
-                    <td class="data muted">{p.last_seen ? fmtDate(p.last_seen) : 'Never'}</td>
+                    <td class="data muted" data-label="Last seen">{p.last_seen ? fmtDate(p.last_seen) : 'Never'}</td>
                   </tr>
                 ))}
               </tbody>

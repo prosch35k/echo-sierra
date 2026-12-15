@@ -50,7 +50,7 @@ const when = (t: number | null) => {
     </header>
     <section class="section wrap narrow">
       <div class="b-quiz mk">
-        <div class="mk-sum" role="status"><span data-sum></span><span class="small muted" data-pass></span></div>
+        <div class="mk-sum" role="status"><span data-sum></span><span class="small" data-pass></span></div>
         <div class="tq-list" id="mk-list"></div>
         <div class="quiz-foot">
           <button type="button" class="btn btn-primary btn-small" id="mk-save">{a.status === 'submitted' ? 'Save marks and tell the student' : 'Update marks'}</button>
@@ -75,7 +75,9 @@ const when = (t: number | null) => {
     const left = view.questions.filter((q, k) => q.t !== 'info' && marks[k] === null).length;
     const p = total ? Math.round((got / total) * 1000) / 10 : 100;
     document.querySelector('[data-sum]')!.innerHTML = `<b>${Math.round(got * 100) / 100} of ${total} points (${p}%)</b>`;
-    document.querySelector('[data-pass]')!.textContent = left ? `${left} question${left === 1 ? '' : 's'} still to mark` : pass ? (p >= pass ? 'Passed' : 'Not passed') : '';
+    const el = document.querySelector<HTMLElement>('[data-pass]')!;
+    el.textContent = left ? `${left} question${left === 1 ? '' : 's'} still to mark` : pass ? (p >= pass ? 'Passed' : 'Not passed') : '';
+    el.dataset.state = left ? 'open' : p >= pass ? 'ok' : 'no';
   };
   view.questions.forEach((q, k) => {
     const card = questionCard(q, view.answers[k] ?? null, {
@@ -130,8 +132,15 @@ const when = (t: number | null) => {
 </script>
 
 <style>
-  .tight {
-    padding-block: clamp(1.25rem, 0.75rem + 1.5vw, 2rem) 1rem;
+  [data-pass] {
+    font-weight: 600;
+    color: var(--ink-3);
+  }
+  [data-pass][data-state='ok'] {
+    color: var(--ok-ink);
+  }
+  [data-pass][data-state='no'] {
+    color: var(--bad-ink);
   }
   .mk-meta {
     margin-top: 0.5rem;
