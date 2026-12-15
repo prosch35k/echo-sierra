@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { lessonHidden } from '../../../server/courses';
+import { lessonHidden, lockedFor } from '../../../server/courses';
 import { db, now } from '../../../server/db';
 import { canRead, canSeeAll, TRAININGS_SQL, type User } from '../../../server/auth';
 import { parseBlocks } from '../../../server/blocks';
@@ -19,6 +19,7 @@ async function checkBlock(u: User, lesson: number, block: string) {
     .bind(lesson)
     .first<{ blocks: string; published_blocks: string | null; training: string }>();
   if (!row || !canRead(u, row.training) || (u.role !== 'staff' && (await lessonHidden(lesson)))) throw Object.assign(new Error('Lesson not found.'), { status: 404 });
+  if (u.role === 'student' && (await lockedFor(u.cid, lesson)).length) throw Object.assign(new Error('This lesson is not open yet.'), { status: 403 });
   const blocks = [...parseBlocks(row.published_blocks), ...(canSeeAll(u) ? parseBlocks(row.blocks) : [])];
   if (!blocks.some((b) => b.id === block && b.type === 'booking')) throw Object.assign(new Error('This calendar no longer exists. Reload the page.'), { status: 404 });
 }

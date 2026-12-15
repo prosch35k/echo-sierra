@@ -80,6 +80,18 @@ if (Astro.request.method === 'POST') {
         await db().prepare('UPDATE course_amendments SET made_on = ?, text = ?, updated_at = ? WHERE id = ? AND course_id = ?').bind(madeOn, text, now(), Number(f.get('aid')), id).run();
       return Astro.redirect(`/admin/courses/?c=${id}#amend`);
     }
+  } else if (action === 'set-requires') {
+    // Conditions: lessons a student must complete before this lesson or section opens.
+    const kind = f.get('kind') === 'section' ? 'sections' : 'lessons';
+    let ids: number[] = [];
+    try {
+      ids = (JSON.parse(String(f.get('requires') ?? '[]')) as unknown[]).map(Number).filter((n) => Number.isInteger(n));
+    } catch {}
+    const { results: ok } = await db().prepare('SELECT id FROM lessons WHERE course_id = ?').bind(id).all<{ id: number }>();
+    const valid = new Set(ok.map((r) => r.id));
+    ids = [...new Set(ids)].filter((n) => valid.has(n) && !(kind === 'lessons' && n === Number(f.get('item')))).slice(0, 20);
+    await db().prepare(`UPDATE ${kind} SET requires = ? WHERE id = ? AND course_id = ?`).bind(JSON.stringify(ids), Number(f.get('item')), id).run();
+    return new Response(JSON.stringify({ ok: true, requires: ids }), { headers: { 'content-type': 'application/json' } });
   } else if (action === 'set-hidden') {
     // Hide or show a lesson or section for students and mentors (training staff always see it).
     const kind = f.get('kind') === 'section' ? 'sections' : 'lessons';
@@ -386,6 +398,19 @@ const today = new Date().toISOString().slice(0, 10);
               ) : (
                 <AdminOutline items={ol!.tree} courseId={course.id} />
                 <p class="small muted" id="dragMsg" role="status"></p>
+                <div class="lockpanel" id="lockpanel" role="dialog" aria-label="Conditions" hidden>
+                  <p class="lp-h"></p>
+                  <ul class="lp-list"></ul>
+                  <label class="field">
+                    <span>Add a lesson</span>
+                    <select class="lp-add"></select>
+                  </label>
+                  <div class="lp-foot">
+                    <span class="small muted lp-msg" role="status"></span>
+                    <button type="button" class="btn btn-quiet btn-small lp-close">Done</button>
+                  </div>
+                </div>
+                <script type="application/json" id="lesson-list" set:html={JSON.stringify(lessons.map((l) => ({ id: l.id, title: l.title }))).replace(/</g, '\\u003c')} />
               )}
               <p class="small muted">Drag the handle to reorder or move into another section. Click a section's name to rename it. The eye hides a lesson or section from students and mentors.</p>
               <form method="post" class="del" onsubmit={`return confirm('Delete the course “${course.title.replace(/'/g, '')}” with all its ${lessons.length} lessons, their history and students’ progress? This can’t be undone.')`}>
@@ -577,6 +602,92 @@ const today = new Date().toISOString().slice(0, 10);
       try { sessionStorage.setItem(FOLD, JSON.stringify([...folded])); } catch {}
       applyFold(b);
     });
+
+    // The lock: conditions. Pick the lessons a student must complete before this opens.
+    const panel = document.getElementById('lockpanel')!;
+    const allLessons = JSON.parse(document.getElementById('lesson-list')?.textContent || '[]') as { id: number; title: string }[];
+    const titleOf = new Map(allLessons.map((l) => [l.id, l.title]));
+    let cur: HTMLButtonElement | null = null;
+    let req: number[] = [];
+    const escH = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+    const drawPanel = () => {
+      if (!cur) return;
+      const li = cur.closest('li')!;
+      // A section can't wait for a lesson inside itself, nor a lesson for itself.
+      const inside = new Set([...li.querySelectorAll<HTMLElement>('li[data-kind="lesson"]')].map((x) => Number(x.dataset.id)));
+      if (cur.dataset.lock === 'lesson') inside.add(Number(cur.dataset.id));
+      panel.querySelector('.lp-h')!.innerHTML = `Students can open <b>${escH(cur.dataset.title ?? '')}</b> once they have completed:`;
+      panel.querySelector('.lp-list')!.innerHTML = req.length
+        ? req.map((id) => `<li><span>${escH(titleOf.get(id) ?? 'Removed lesson')}</span><button type="button" data-rmreq="${id}" aria-label="Remove">×</button></li>`).join('')
+        : '<li class="muted small">No conditions: open to everyone who can see it.</li>';
+      panel.querySelector<HTMLSelectElement>('.lp-add')!.innerHTML =
+        '<option value="">Choose a lesson…</option>' + allLessons.filter((l) => !inside.has(l.id) && !req.includes(l.id)).map((l) => `<option value="${l.id}">${escH(l.title)}</option>`).join('');
+    };
+    const saveReq = async () => {
+      if (!cur) return;
+      const fd = new FormData();
+      fd.set('action', 'set-requires');
+      fd.set('id', courseId);
+      fd.set('kind', cur.dataset.lock!);
+      fd.set('item', cur.dataset.id!);
+      fd.set('requires', JSON.stringify(req));
+      const msg = panel.querySelector('.lp-msg')!;
+      msg.textContent = 'Saving…';
+      const r = await fetch(location.pathname + location.search.replace(/[?&](rename|fresh)=\d+/, ''), { method: 'POST', body: fd }).catch(() => null);
+      if (!r?.ok) return void (msg.textContent = 'Could not save. Try again.');
+      req = (await r.json()).requires;
+      msg.textContent = 'Saved';
+      cur.dataset.req = JSON.stringify(req);
+      cur.setAttribute('aria-pressed', String(req.length > 0));
+      cur.title = req.length ? `Locked for students until they complete: ${req.map((id) => titleOf.get(id)).join(', ')}` : 'No conditions. Click to lock it until students complete other lessons.';
+      drawPanel();
+    };
+    const place = () => {
+      if (!cur) return;
+      const r = cur.getBoundingClientRect();
+      panel.style.top = `${Math.min(r.bottom + 6, innerHeight - panel.offsetHeight - 8)}px`;
+      panel.style.left = `${Math.max(8, Math.min(r.right - panel.offsetWidth, innerWidth - panel.offsetWidth - 8))}px`;
+    };
+    const closePanel = () => {
+      panel.hidden = true;
+      cur = null;
+    };
+    root.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-lock]');
+      if (!b) return;
+      if (cur === b) return closePanel();
+      cur = b;
+      try {
+        req = JSON.parse(b.dataset.req || '[]');
+      } catch {
+        req = [];
+      }
+      panel.querySelector('.lp-msg')!.textContent = '';
+      panel.hidden = false;
+      drawPanel();
+      place();
+      panel.querySelector<HTMLSelectElement>('.lp-add')!.focus();
+    });
+    panel.querySelector('.lp-add')!.addEventListener('change', (e) => {
+      const v = Number((e.target as HTMLSelectElement).value);
+      if (v) {
+        req.push(v);
+        saveReq();
+      }
+    });
+    panel.addEventListener('click', (e) => {
+      const rm = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-rmreq]');
+      if (rm) {
+        req = req.filter((id) => id !== Number(rm.dataset.rmreq));
+        saveReq();
+      }
+    });
+    panel.querySelector('.lp-close')!.addEventListener('click', closePanel);
+    document.addEventListener('click', (e) => {
+      if (!panel.hidden && !(e.target as HTMLElement).closest('#lockpanel, button[data-lock]')) closePanel();
+    });
+    document.addEventListener('keydown', (e) => e.key === 'Escape' && closePanel());
+    addEventListener('scroll', place, { passive: true });
 
     // The eye: hide or show a lesson or section for students and mentors.
     root.addEventListener('click', async (e) => {
@@ -952,6 +1063,61 @@ const today = new Date().toISOString().slice(0, 10);
     justify-content: space-between;
     align-items: end;
     margin-top: 0.4rem;
+  }
+  .lockpanel {
+    position: fixed;
+    z-index: 60;
+    width: min(26rem, calc(100vw - 1rem));
+    display: grid;
+    gap: 0.7rem;
+    padding: 1rem;
+    background: var(--surface);
+    border: 1px solid var(--rule-strong);
+    border-radius: 6px;
+    box-shadow: 0 10px 28px rgb(0 0 0 / 0.18);
+  }
+  .lockpanel[hidden] {
+    display: none;
+  }
+  .lp-h {
+    margin: 0;
+    line-height: 1.4;
+  }
+  .lp-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.3rem;
+  }
+  .lp-list :global(li) {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.35rem 0.4rem 0.35rem 0.65rem;
+    background: var(--paper);
+    border-radius: 4px;
+    font-weight: 600;
+  }
+  .lp-list :global(button) {
+    border: 0;
+    background: none;
+    color: var(--bad-ink);
+    font-size: 1.2rem;
+    line-height: 1;
+    width: 1.8rem;
+    height: 1.8rem;
+    border-radius: 3px;
+    cursor: pointer;
+  }
+  .lp-list :global(button:hover) {
+    background: var(--hover);
+  }
+  .lp-foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
   }
   .puball {
     margin-left: auto;

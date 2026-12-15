@@ -225,6 +225,11 @@ const MIGRATIONS: string[] = [
   `
   ALTER TABLE test_attempts ADD COLUMN passed INTEGER
   `,
+  // 13: conditions: a lesson or section stays locked for students until they complete these lessons (JSON list of lesson ids)
+  `
+  ALTER TABLE lessons ADD COLUMN requires TEXT NOT NULL DEFAULT '[]';
+  ALTER TABLE sections ADD COLUMN requires TEXT NOT NULL DEFAULT '[]'
+  `,
 ];
 
 let ready: Promise<void> | null = null;

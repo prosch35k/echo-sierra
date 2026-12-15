@@ -16,9 +16,21 @@ const visible = items.filter((i) => i.kind === 'lesson' || i.lessons > 0);
   {
     visible.map((i) =>
       i.kind === 'lesson' ? (
-        <li class={`ls${i.done ? ' done' : i.test === 'pending' ? ' pending' : i.test === 'failed' ? ' failed' : ''}${i.hidden || i.hiddenByParent ? ' hid' : ''}`}>
-          <a href={`/learn/${course}/${i.slug}/`}>{i.title}{!!(i.hidden || i.hiddenByParent) && <span class="hidtag">Hidden</span>}</a>
+        <li class={`ls${i.done ? ' done' : i.test === 'pending' ? ' pending' : i.test === 'failed' ? ' failed' : ''}${i.hidden || i.hiddenByParent ? ' hid' : ''}${i.locked?.length ? ' locked' : ''}`}>
+          {i.locked?.length ? (
+            <span class="lockd" title={`Complete first: ${i.locked.join(', ')}`}>
+              <Fragment set:html={ICONS.lock(15)} />
+              {i.title}
+            </span>
+          ) : (
+            <a href={`/learn/${course}/${i.slug}/`}>
+              {i.title}
+              {!!(i.hidden || i.hiddenByParent) && <span class="hidtag">Hidden</span>}
+              {!!i.needs?.length && <span class="hidtag" title={`Students must complete first: ${i.needs.join(', ')}`}>Locked until {i.needs.join(', ')}</span>}
+            </a>
+          )}
           <span class="meta data small">
+            {!!i.locked?.length && !i.lockedByParent && <span class="lock-why">Complete {i.locked[0]}{i.locked.length > 1 ? ` and ${i.locked.length - 1} more` : ''} first</span>}
             {!i.done && i.test === 'pending' && <span class="st-tag">Awaiting marking</span>}
             {!i.done && i.test === 'failed' && <span class="st-tag">Not passed{i.best !== null ? ` · ${i.best}%` : ''}</span>}
             {i.best !== null && (i.done || !i.test) && `${i.test ? 'Best' : 'Quiz best'} ${i.best}%`}
@@ -33,9 +45,12 @@ const visible = items.filter((i) => i.kind === 'lesson' || i.lessons > 0);
         <li class={`sec${i.lessons > 0 && i.done === i.lessons ? ' alldone' : ''}`}>
           <details open>
             <summary class={`sh h${depth}`}>
-              <span class="st"><Fragment set:html={ICONS.chevron(depth === 0 ? 18 : 16)} />{i.title}{!!i.hidden && !i.hiddenByParent && <span class="hidtag">Hidden</span>}{i.done === i.lessons && <Fragment set:html={ICONS.check(depth === 0 ? 20 : 18)} />}</span>
+              <span class="st"><Fragment set:html={ICONS.chevron(depth === 0 ? 18 : 16)} />{i.title}{!!i.hidden && !i.hiddenByParent && <span class="hidtag">Hidden</span>}{!!i.needs?.length && !i.locked?.length && <span class="hidtag" title={`Students must complete first: ${i.needs.join(', ')}`}>Locked until {i.needs.join(', ')}</span>}{i.done === i.lessons && <Fragment set:html={ICONS.check(depth === 0 ? 20 : 18)} />}</span>
               <span class="data small muted">{i.done} / {i.lessons}</span>
             </summary>
+            {!!i.locked?.length && !i.lockedByParent && (
+              <p class="sec-lock"><Fragment set:html={ICONS.lock(15)} /> Opens when you've completed {i.locked.join(', ')}.</p>
+            )}
             <Astro.self items={i.items} course={course} depth={depth + 1} numbers={numbers} />
           </details>
         </li>
@@ -229,6 +244,32 @@ const visible = items.filter((i) => i.kind === 'lesson' || i.lessons > 0);
   }
   .failed .st-tag {
     color: var(--bad-ink);
+  }
+  /* Locked until other lessons are done: visible, not clickable */
+  .lockd {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-family: var(--font-display);
+    font-weight: 600;
+    color: var(--ink-3);
+  }
+  .lockd :global(.ic) {
+    flex: none;
+  }
+  .lock-why {
+    color: var(--ink-3);
+  }
+  .sec-lock {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin: 0 1.2rem 0.4rem;
+    padding: 0.5rem 0.7rem;
+    background: var(--paper);
+    border-radius: 4px;
+    font-size: var(--step--1);
+    color: var(--ink-2);
   }
   .alldone .ls.done {
     background: transparent;

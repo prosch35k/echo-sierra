@@ -24,7 +24,7 @@ const html = renderBlocks(blocks, { simBase: '/sim/', mediaBase: '/media/' });
 const quizzes = blocks.filter((b) => b.type === 'quiz').map((b) => b.id);
 const bookings = blocks.filter((b) => b.type === 'booking').map((b) => b.id);
 
-const ol = await outline(course.id, u.cid, false, u.role === 'staff');
+const ol = await outline(course.id, u.cid, false, u.role === 'staff', u.role === 'student');
 const all = ol.lessons;
 // Section and subsection the lesson is in, for the breadcrumb
 const secById = new Map(ol.sections.map((x) => [x.id, x]));
@@ -36,6 +36,9 @@ if (i < 0 && u.role !== 'staff' && !draft) return new Response('Not found', { st
 const prev = i > 0 ? all[i - 1] : null;
 const next = i >= 0 && i < all.length - 1 ? all[i + 1] : null;
 const done = Boolean(all[i]?.done);
+// Conditions: a student opens this lesson once the lessons it needs are done.
+const locked = draft ? [] : (all[i]?.locked ?? []);
+const firstNeeded = locked.length ? all.find((l) => l.title === locked[0]) : null;
 
 ---
 
@@ -58,6 +61,25 @@ const done = Boolean(all[i]?.done);
       <h1>{title}</h1>
       {i >= 0 && <p class="data small muted pos">Lesson {i + 1} of {all.length}</p>}
     </header>
+    {
+      locked.length > 0 && (
+        <section class="section wrap narrow">
+          <div class="locked">
+            <Fragment set:html={ICONS.lock(28)} />
+            <div>
+              <h2>This lesson isn't open yet</h2>
+              <p>Complete {locked.length === 1 ? 'this lesson' : 'these lessons'} first:</p>
+              <ul>{locked.map((t) => <li><b>{t}</b></li>)}</ul>
+              <p class="locked-go">
+                {firstNeeded && <a class="btn btn-primary btn-small" href={`/learn/${course.slug}/${firstNeeded.slug}/`}>Go to {firstNeeded.title}</a>}
+                <a href={`/learn/${course.slug}/`}>Back to the course</a>
+              </p>
+            </div>
+          </div>
+        </section>
+      )
+    }
+    {locked.length === 0 && (
     <article class="section wrap narrow">
       <div class="lesson-body" set:html={html} />
 
@@ -72,8 +94,9 @@ const done = Boolean(all[i]?.done);
         </nav>
       </footer>
     </article>
+    )}
   </div>
-  <script type="application/json" id="quiz-data" set:html={JSON.stringify({ lesson: lesson.id, quizzes, draft, bookings }).replace(/</g, '\\u003c')} />
+  <script type="application/json" id="quiz-data" set:html={JSON.stringify({ lesson: lesson.id, quizzes: locked.length ? [] : quizzes, draft, bookings: locked.length ? [] : bookings }).replace(/</g, '\\u003c')} />
 </Base>
 
 <script>
@@ -190,8 +213,9 @@ const done = Boolean(all[i]?.done);
     api().then((b) => render(b)).catch((e) => (root.innerHTML = `<p class="notice error small">${esc((e as Error).message)}</p>`));
   }
 
-  const btn = document.getElementById('done') as HTMLButtonElement;
-  btn.addEventListener('click', async () => {
+  const btn = document.getElementById('done') as HTMLButtonElement | null;
+  btn?.addEventListener('click', async () => {
+    if (!btn) return;
     const done = btn.dataset.done !== '1';
     btn.disabled = true;
     try {
@@ -218,6 +242,35 @@ const done = Boolean(all[i]?.done);
     border-bottom: 1px solid var(--warn-line);
     font-size: var(--step--1);
     padding-block: 0.6rem;
+  }
+  .locked {
+    display: flex;
+    gap: 1rem;
+    align-items: flex-start;
+    padding: 1.4rem 1.5rem;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    max-width: 40rem;
+  }
+  .locked > :global(.ic) {
+    flex: none;
+    color: var(--ink-3);
+    margin-top: 0.2rem;
+  }
+  .locked h2 {
+    font-size: var(--step-1);
+    margin: 0 0 0.4rem;
+  }
+  .locked ul {
+    margin: 0.4rem 0 1rem;
+    padding-left: 1.1rem;
+  }
+  .locked-go {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    align-items: center;
   }
   .lesson-foot {
     max-width: 52rem;

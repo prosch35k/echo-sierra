@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
 import { db, now } from '../../../server/db';
 import { canRead } from '../../../server/auth';
-import { lessonHidden } from '../../../server/courses';
+import { lessonHidden, lockedFor } from '../../../server/courses';
 import { body, handle, json, need } from '../../../server/http';
 export const prerender = false;
 
@@ -15,6 +15,7 @@ export const POST: APIRoute = ({ request, locals }) =>
       .bind(Number(lesson))
       .first<{ training: string }>();
     if (!row || !canRead(u, row.training) || (u.role !== 'staff' && (await lessonHidden(Number(lesson))))) throw new Error('Lesson not found.');
+    if (done && u.role === 'student' && (await lockedFor(u.cid, Number(lesson))).length) throw new Error('This lesson is not open yet.');
     if (done) await db().prepare('INSERT OR REPLACE INTO progress (cid, lesson_id, completed_at) VALUES (?, ?, ?)').bind(u.cid, Number(lesson), now()).run();
     else await db().prepare('DELETE FROM progress WHERE cid = ? AND lesson_id = ?').bind(u.cid, Number(lesson)).run();
     return json({ ok: true });

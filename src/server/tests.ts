@@ -5,7 +5,7 @@
 import { db, now } from './db';
 import { canRead, canSeeAll, type User } from './auth';
 import { docHtml, parseBlocks, type QuizBlock } from './blocks';
-import { lessonHidden } from './courses';
+import { lessonHidden, lockedFor } from './courses';
 import { notify } from './notify';
 import { answered, forStudent, rightAnswer, score, worth, type Answer, type Question } from '../lib/quiz';
 
@@ -46,6 +46,7 @@ export async function loadQuiz(u: User, lessonId: number, blockId: string, draft
   const useDraft = draft && u.role === 'staff';
   if (!row || !canRead(u, row.training) || (!useDraft && row.published_blocks === null)) throw err('Lesson not found.', 404);
   if (u.role !== 'staff' && (await lessonHidden(lessonId))) throw err('Lesson not found.', 404);
+  if (u.role === 'student' && (await lockedFor(u.cid, lessonId)).length) throw err('This lesson is not open yet.', 403);
   const quiz = parseBlocks(useDraft ? row.blocks : row.published_blocks).find((b) => b.id === blockId && b.type === 'quiz') as QuizBlock | undefined;
   if (!quiz) throw err('This quiz has changed. Reload the page.', 404);
   return { quiz, draft: useDraft, lesson: row };

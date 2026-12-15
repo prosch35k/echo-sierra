@@ -64,6 +64,12 @@ export interface SectionRow {
   title: string;
   position: number;
   hidden: number;
+  requires: string;
+  lockedByParent?: boolean;
+  /** Titles of lessons this student must still complete before it opens (students only). */
+  locked?: string[];
+  /** Titles of the lessons it requires (its own condition), for the editor. */
+  needs?: string[];
 }
 export interface OutlineLesson {
   kind: 'lesson';
@@ -81,6 +87,10 @@ export interface OutlineLesson {
   /** Hidden from students and mentors: itself (own) or because a section around it is. */
   hidden: number;
   hiddenByParent?: boolean;
+  requires: string;
+  lockedByParent?: boolean;
+  locked?: string[];
+  needs?: string[];
 }
 export interface OutlineSection extends SectionRow {
   kind: 'section';
@@ -95,14 +105,15 @@ export type OutlineItem = OutlineSection | OutlineLesson;
  * A course as a tree: sections, subsections and lessons, each level in its own order.
  * Lessons outside any section come first. With `all`, unpublished lessons are included (for the editor).
  * Hidden lessons and sections are left out unless `showHidden` (training staff).
+ * With `enforce` (students), items whose conditions aren't met get `locked`: what to complete first.
  */
-export async function outline(courseId: number, cid: number, all = false, showHidden = all) {
+export async function outline(courseId: number, cid: number, all = false, showHidden = all, enforce = false) {
   const d = db();
   const [{ results: secs }, { results: ls }] = await Promise.all([
     d.prepare('SELECT * FROM sections WHERE course_id = ?').bind(courseId).all<SectionRow>(),
     d
       .prepare(
-        `SELECT l.id, l.slug, ${all ? 'l.title' : 'coalesce(l.published_title, l.title)'} AS title, l.position, l.section_id, l.updated_at, l.hidden,
+        `SELECT l.id, l.slug, ${all ? 'l.title' : 'coalesce(l.published_title, l.title)'} AS title, l.position, l.section_id, l.updated_at, l.hidden, l.requires,
           (SELECT completed_at FROM progress p WHERE p.lesson_id = l.id AND p.cid = ?2) AS done,
           (SELECT round(max(score * 100.0 / max(total, 1))) FROM test_attempts q WHERE q.lesson_id = l.id AND q.cid = ?2 AND q.status = 'marked' AND q.preview = 0) AS best,
           (SELECT CASE WHEN max(q.passed) = 1 THEN 'passed' WHEN max(q.status = 'submitted') = 1 THEN 'pending' WHEN count(*) > 0 THEN 'failed' END
@@ -126,6 +137,27 @@ export async function outline(courseId: number, cid: number, all = false, showHi
     for (const i of items) if (i.kind === 'section') sort(i.items);
   };
   // Lessons outside any section first, then sections in order.
+  // Conditions: an item opens once every lesson it (or a section around it) requires is done.
+  const doneIds = new Set(ls.filter((l) => l.done).map((l) => l.id));
+  const titleOf = new Map(ls.map((l) => [l.id, l.title]));
+  const reqs = (r: string) => {
+    try {
+      return (JSON.parse(r || '[]') as unknown[]).map(Number).filter((n) => titleOf.has(n));
+    } catch {
+      return [];
+    }
+  };
+  const lock = (items: OutlineItem[], parentMissing: string[]) => {
+    for (const i of items) {
+      const own = reqs(i.requires);
+      i.needs = own.map((id) => titleOf.get(id)!);
+      const missing = [...parentMissing, ...own.filter((id) => !doneIds.has(id)).map((id) => titleOf.get(id)!)];
+      i.locked = enforce ? [...new Set(missing)] : [];
+      i.lockedByParent = enforce && parentMissing.length > 0;
+      if (i.kind === 'section') lock(i.items, enforce ? missing : []);
+    }
+  };
+  lock(root, []);
   // Hiding a section hides everything in it.
   const mark = (items: OutlineItem[], parentHidden: boolean): OutlineItem[] =>
     items
@@ -201,4 +233,33 @@ export const VISIBLE_SQL = `l.hidden = 0 AND NOT EXISTS (SELECT 1 FROM sections 
 /** Is this lesson hidden from students and mentors? */
 export async function lessonHidden(lessonId: number) {
   return !(await db().prepare(`SELECT 1 FROM lessons l WHERE l.id = ? AND ${VISIBLE_SQL}`).bind(lessonId).first());
+}
+
+/** For a student: titles of the lessons they must complete before this lesson opens (empty when it's open). */
+export async function lockedFor(cid: number, lessonId: number): Promise<string[]> {
+  const d = db();
+  const l = await d
+    .prepare(
+      `SELECT l.requires AS a, s.requires AS b, p.requires AS c FROM lessons l
+       LEFT JOIN sections s ON s.id = l.section_id LEFT JOIN sections p ON p.id = s.parent_id WHERE l.id = ?`,
+    )
+    .bind(lessonId)
+    .first<{ a: string; b: string | null; c: string | null }>();
+  if (!l) return [];
+  const ids = new Set<number>();
+  for (const r of [l.a, l.b, l.c]) {
+    try {
+      for (const n of JSON.parse(r || '[]') as unknown[]) if (Number.isInteger(Number(n))) ids.add(Number(n));
+    } catch {}
+  }
+  if (!ids.size) return [];
+  const list = [...ids];
+  const { results } = await d
+    .prepare(
+      `SELECT l.id, coalesce(l.published_title, l.title) AS title, (SELECT 1 FROM progress p WHERE p.lesson_id = l.id AND p.cid = ?) AS done
+       FROM lessons l WHERE l.id IN (${list.map(() => '?').join(',')})`,
+    )
+    .bind(cid, ...list)
+    .all<{ id: number; title: string; done: number | null }>();
+  return results.filter((r) => !r.done).map((r) => r.title);
 }

@@ -33,6 +33,22 @@ const hidden = (action: string, extra: Record<string, string | number> = {}) =>
           <Fragment set:html={it.hidden ? ICONS.eyeOff(18) : ICONS.eye(18)} />
         </button>
       );
+      const needs = it.needs ?? [];
+      const lockBtn = (
+        <button
+          class="tool lockb"
+          type="button"
+          data-lock={it.kind}
+          data-id={it.id}
+          data-title={it.title}
+          data-req={it.requires || '[]'}
+          aria-pressed={needs.length ? 'true' : 'false'}
+          aria-label={`Conditions for ${it.title}`}
+          title={needs.length ? `Locked for students until they complete: ${needs.join(', ')}` : 'No conditions. Click to lock it until students complete other lessons.'}
+        >
+          <Fragment set:html={ICONS.lock(17)} />
+        </button>
+      );
       const grip = (
         <button class="grip" type="button" aria-label={`Drag to move ${it.title}`} title="Drag to move">
           <Fragment set:html={ICONS.grip(18)} />
@@ -45,6 +61,7 @@ const hidden = (action: string, extra: Record<string, string | number> = {}) =>
             <a href={`/admin/lessons/${it.id}/`}><b>{it.title}</b></a>
           </div>
           <span class="small muted edited" title={fmtDate(it.updated_at)}>last edited {ago(it.updated_at)}</span>
+          {lockBtn}
           {eye}
           {grip}
         </li>
@@ -73,6 +90,7 @@ const hidden = (action: string, extra: Record<string, string | number> = {}) =>
                 )}
               </div>
             </details>
+            {lockBtn}
             {eye}
             <form method="post" class="rm" onsubmit="return confirm('Remove this section? Its lessons and subsections move up a level; nothing is deleted.')">
               <Fragment set:html={hidden('delete-section', { section: it.id })} />
@@ -117,8 +135,12 @@ const hidden = (action: string, extra: Record<string, string | number> = {}) =>
     color: var(--magenta);
     opacity: 1;
   }
-  .eye {
+  .eye,
+  .lockb {
     color: var(--ink-3);
+  }
+  .lockb[aria-pressed='true'] {
+    color: var(--magenta);
   }
   .ao {
     list-style: none;
@@ -141,7 +163,7 @@ const hidden = (action: string, extra: Record<string, string | number> = {}) =>
   }
   .al {
     display: grid;
-    grid-template-columns: 1fr auto auto auto;
+    grid-template-columns: 1fr auto auto auto auto;
     gap: 0.8rem;
     align-items: center;
     padding: 0.55rem 0;
@@ -446,10 +468,14 @@ const hidden = (action: string, extra: Record<string, string | number> = {}) =>
   }
   @media (max-width: 760px) {
     .al {
-      grid-template-columns: 1fr auto auto;
+      grid-template-columns: 1fr auto auto auto;
+    }
+    .al .lockb {
+      grid-column: 2;
+      grid-row: 1 / span 2;
     }
     .al .eye {
-      grid-column: 2;
+      grid-column: 3;
       grid-row: 1 / span 2;
     }
     .edited {
@@ -469,7 +495,7 @@ const hidden = (action: string, extra: Record<string, string | number> = {}) =>
       display: none;
     }
     .al .grip {
-      grid-column: 3;
+      grid-column: 4;
       grid-row: 1 / span 2;
     }
     .d1,
