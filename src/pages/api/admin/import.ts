@@ -6,9 +6,9 @@ import { trainings } from '../../../server/trainings';
 import { body, handle, json, need } from '../../../server/http';
 export const prerender = false;
 
-/** hidden: it was hidden in Moodle, so it's imported as a draft even when publishing. */
+/** hidden: it was hidden in Moodle, so it's imported hidden from students and mentors. */
 type LessonIn = { type?: 'lesson'; title: string; blocks: unknown; hidden?: boolean };
-type SectionIn = { type: 'section'; title: string; items: ItemIn[] };
+type SectionIn = { type: 'section'; title: string; items: ItemIn[]; hidden?: boolean };
 type ItemIn = LessonIn | SectionIn;
 /** Version 1 files have a flat `lessons` list; version 2 a tree of sections and lessons in `items`. */
 type In = { title: string; summary?: string; training?: string; position?: number; lessons?: LessonIn[]; items?: ItemIn[] };
@@ -42,16 +42,16 @@ export const POST: APIRoute = ({ request, locals }) =>
         for (let k = 2; used.has(ls); k++) ls = `${slugify(lt)}-${k}`;
         used.add(ls);
         const blocks = JSON.stringify(cleanBlocks(l.blocks));
-        const pub = Boolean(b.publish) && !l.hidden;
+        const pub = Boolean(b.publish);
         count++;
         sizes.push(blocks.length * (pub ? 2 : 1));
         stmts.push(
           d
             .prepare(
-              `INSERT INTO lessons (course_id, section_id, slug, title, position, blocks, published_title, published_blocks, updated_by, updated_at, published_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              `INSERT INTO lessons (course_id, section_id, slug, title, position, blocks, published_title, published_blocks, updated_by, updated_at, published_at, hidden)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             )
-            .bind(row!.id, sectionId, ls, lt, pos, blocks, pub ? lt : null, pub ? blocks : null, u.cid, t, pub ? t : null),
+            .bind(row!.id, sectionId, ls, lt, pos, blocks, pub ? lt : null, pub ? blocks : null, u.cid, t, pub ? t : null, l.hidden ? 1 : 0),
         );
       };
       const addItems = async (items: ItemIn[], sectionId: number | null, depth: number) => {
@@ -59,8 +59,8 @@ export const POST: APIRoute = ({ request, locals }) =>
           if (count >= 500) return;
           if (it.type === 'section' && depth < 3) {
             const sec = await d
-              .prepare('INSERT INTO sections (course_id, parent_id, title, position) VALUES (?, ?, ?, ?) RETURNING id')
-              .bind(row!.id, sectionId, String(it.title ?? '').trim().slice(0, 200) || 'Section', i + 1)
+              .prepare('INSERT INTO sections (course_id, parent_id, title, position, hidden) VALUES (?, ?, ?, ?, ?) RETURNING id')
+              .bind(row!.id, sectionId, String(it.title ?? '').trim().slice(0, 200) || 'Section', i + 1, (it as SectionIn).hidden ? 1 : 0)
               .first<{ id: number }>();
             await addItems(Array.isArray(it.items) ? it.items : [], sec!.id, depth + 1);
           } else if (it.type !== 'section') addLesson(it as LessonIn, sectionId, i + 1);

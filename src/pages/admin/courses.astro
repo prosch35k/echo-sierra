@@ -304,7 +304,7 @@ const today = new Date().toISOString().slice(0, 10);
               <legend>Sections to import</legend>
               <div id="impSecs"></div>
             </fieldset>
-            <p class="small muted">Quizzes come with their questions and become tests. Books are not imported. Anything hidden in Moodle arrives as a draft.</p>
+            <p class="small muted">Quizzes come with their questions and become tests. Books are not imported. Anything hidden in Moodle stays hidden from students and mentors.</p>
           </div>
           <label class="small chk"><input type="checkbox" id="impPub" /> Publish the lessons straight away</label>
           <div class="impbtns">
@@ -748,7 +748,7 @@ const today = new Date().toISOString().slice(0, 10);
               title: $<HTMLInputElement>('impTitle').value.trim() || c.title,
               training: $<HTMLSelectElement>('impTraining').value,
               position: 0,
-              items: c.sections.map((x) => ({ type: 'section', title: x.title, items: x.items })),
+              items: c.sections.map((x) => ({ type: 'section', title: x.title, items: x.items, hidden: x.hidden })),
             },
           ],
         };

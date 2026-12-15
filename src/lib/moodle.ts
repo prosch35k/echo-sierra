@@ -13,7 +13,8 @@ import { extensions, cleanDoc, type Doc } from './richtext';
 import type { Gap, Item as QItem, Pool, Question } from './quiz';
 
 export type Files = Map<string, Uint8Array>;
-export type Item = { type: 'section'; title: string; items: Item[] } | { type: 'lesson'; title: string; blocks: unknown[]; hidden?: boolean };
+/** hidden: it was hidden in Moodle, so it's imported hidden from students and mentors. */
+export type Item = { type: 'section'; title: string; items: Item[]; hidden?: boolean } | { type: 'lesson'; title: string; blocks: unknown[]; hidden?: boolean };
 export interface MoodleCourse {
   title: string;
   sections: { title: string; lessons: number; items: Item[] }[];
@@ -423,6 +424,8 @@ export function convert(files: Files, chosen: Set<string>, onProgress?: (done: n
     };
   };
 
+  // A section hidden in Moodle (sections/section_<id>/section.xml).
+  const sectionVisible = (sid: string) => txt(xml(files, `sections/section_${sid}/section.xml`)?.documentElement, 'visible') !== '0';
   const total = acts.filter((a) => a.modulename === 'page' || a.modulename === 'lesson' || a.modulename === 'quiz').length;
   let done = 0;
   const walk = (sid: string, seen: Set<string>): Item[] => {
@@ -433,7 +436,7 @@ export function convert(files: Files, chosen: Set<string>, onProgress?: (done: n
         for (const csid of byTitle.get(a.title) ?? []) {
           if (csid === sid || seen.has(csid)) continue;
           seen.add(csid);
-          out.push({ type: 'section', title: a.title, items: walk(csid, seen) });
+          out.push({ type: 'section', title: a.title, items: walk(csid, seen), hidden: !visible(a) || !sectionVisible(csid) });
         }
       } else if (a.modulename === 'page' || a.modulename === 'lesson' || a.modulename === 'quiz') {
         const l = a.modulename === 'quiz' ? quizFrom(a) : lessonFrom(a);
@@ -448,7 +451,7 @@ export function convert(files: Files, chosen: Set<string>, onProgress?: (done: n
     .filter((sid) => chosen.has(sid))
     .map((sid) => {
       const items = walk(sid, new Set([sid]));
-      return { title: secTitle.get(sid) ?? 'Section', lessons: count(items), items };
+      return { title: secTitle.get(sid) ?? 'Section', lessons: count(items), items, hidden: !sectionVisible(sid) };
     })
     .filter((s) => s.lessons > 0);
   return { title, sections, media, externalImages, skippedFiles: [...skippedFiles] };

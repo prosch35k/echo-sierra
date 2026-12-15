@@ -40,7 +40,7 @@ Everything is done on the site; lesson content is stored in the database, not in
 
 ### Importing from Moodle
 
-**Edit courses → + New course → Import from .mbz file.** The backup is read in the browser: pick the sections to bring over and press Import. You get one course with the same sections, subsections, pages and images. Quizzes become tests with their questions, settings and random-question pools. Anything hidden in Moodle arrives as a draft. Books are not imported, and images hosted on other websites become links marked "[Image: …]".
+**Edit courses → + New course → Import from .mbz file.** The backup is read in the browser: pick the sections to bring over and press Import. You get one course with the same sections, subsections, pages and images. Quizzes become tests with their questions, settings and random-question pools. Anything hidden in Moodle is imported hidden from students and mentors (the eye in Edit courses). Books are not imported, and images hosted on other websites become links marked "[Image: …]".
 
 Converter: `src/lib/moodle.ts`. A command-line version in `tools/moodle/` makes a course file (.zip) the same Import accepts.
 
