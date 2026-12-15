@@ -5,7 +5,7 @@ export const prerender = false;
 /** "Download my data": everything stored about the logged-in person, as a JSON file. */
 export const GET: APIRoute = async ({ locals, redirect }) => {
   const u = locals.user;
-  if (!u) return redirect('/login/?next=/account/');
+  if (!u) return redirect('/login/?next=/privacy/');
   const data = await exportData(u.cid);
   return new Response(JSON.stringify(data, null, 2), {
     headers: {

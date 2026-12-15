@@ -106,8 +106,8 @@ The approach chart on the home page (ESZZ) and the Norrvik airspace are fictiona
 
 The privacy notice is at `/privacy/` (`src/pages/privacy.astro`). What it promises is done in `src/server/privacy.ts`:
 
-- **Download my data** (Personal details) gives a JSON file with everything stored about the person.
-- **Delete my account and data** (Personal details) removes the account, progress, quiz and test attempts, bookings and notifications. Work done as staff or mentor stays, without their name.
+- **Download my data** (on the privacy page) gives a JSON file with everything stored about the person.
+- **Delete my account and data** (on the privacy page) removes the account, progress, quiz and test attempts, bookings and notifications. Work done as staff or mentor stays, without their name.
 - Training staff can delete a person from **Access** (open the person's progress), for requests that come in by email.
 - Accounts with no login for two years are deleted automatically (`INACTIVE_DAYS`), checked now and then at login.
 
