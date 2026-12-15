@@ -1,0 +1,158 @@
+---
+/**
+ * The privacy notice. Keep it in step with src/server/privacy.ts (what is stored, exported and deleted)
+ * and with what the site actually does.
+ */
+import Base from '../layouts/Base.astro';
+import '../styles/app.css';
+import { links } from '../lib';
+import { INACTIVE_DAYS } from '../server/privacy';
+
+const updated = '15 DEC 2026';
+const years = Math.round(INACTIVE_DAYS / 365);
+---
+
+<Base title="Privacy notice · Echo Sierra" description="What personal data Echo Sierra keeps, why, for how long, and how to get it or delete it.">
+  <div class="app">
+    <header class="page-head wrap narrow">
+      <p class="crumb data"><a href="/">Echo Sierra</a> / Privacy</p>
+      <h1>Privacy notice</h1>
+      <p class="lede muted">What Echo Sierra keeps about you, why, for how long, and how to get a copy or have it deleted.</p>
+      <p class="data small muted">Last updated {updated}</p>
+    </header>
+
+    <article class="section wrap narrow prose pv">
+      <section class="short" aria-label="In short">
+        <h2>In short</h2>
+        <ul>
+          <li>You log in with VATSIM. We keep your CID, name and rating, and what you do here: lessons done, test answers and results, and booked sessions.</li>
+          <li>We use it only to run the training. No ads, no tracking, no analytics, and we never sell or share it.</li>
+          <li>Training staff and mentors can see your progress and test results. Other students can’t.</li>
+          <li>You can download all of it, or delete it, yourself under <a href="/account/#data">Personal details</a>.</li>
+          <li>Accounts that haven’t logged in for {years} years are deleted automatically.</li>
+        </ul>
+      </section>
+
+      <h2>Who is responsible</h2>
+      <p>
+        Echo Sierra is run by Rui Feng (VATSIM CID 1584282), a private person in Sweden, who is the data controller for this site.
+        It is an independent project. It is not run by VATSIM, by VATSIM Scandinavia or by any other part of the VATSIM network.
+      </p>
+      <p>
+        {
+          links.privacyEmail ? (
+            <>Questions or requests about your data: <a href={`mailto:${links.privacyEmail}`}>{links.privacyEmail}</a>.</>
+          ) : (
+            <>For questions or requests about your data, contact Rui Feng (CID 1584282).</>
+          )
+        }
+      </p>
+
+      <h2>What we keep</h2>
+      <h3>From VATSIM, when you log in</h3>
+      <p>
+        Logging in uses VATSIM Connect. You choose on VATSIM’s page to share your name and VATSIM details with Echo Sierra. From that we keep your
+        <b>VATSIM CID</b>, your <b>name</b> and your <b>controller rating</b>, and update them each time you log in. VATSIM also sends your region and
+        division; we don’t keep them. We never see your VATSIM password, and we don’t ask for your email address.
+      </p>
+      <h3>From using the site</h3>
+      <ul>
+        <li><b>Account:</b> when you first and last logged in, your role (student, mentor or training staff) and the trainings training staff have given you.</li>
+        <li><b>Progress:</b> which lessons you have completed, and when.</li>
+        <li><b>Quizzes and tests:</b> the questions you got, your answers, your score, whether you passed, and marks and comments from the mentor who marked it.</li>
+        <li><b>Bookings:</b> practice sessions you signed up for, and for mentors, the sessions you offered.</li>
+        <li><b>Notifications</b> shown under the bell, for example when a test has been marked.</li>
+        <li><b>For training staff and mentors:</b> your CID is saved with the work you do here, such as lesson edits, amendment entries, marks and to-do items.</li>
+      </ul>
+      <h3>In your browser</h3>
+      <p>
+        One cookie, <code>es_session</code>, keeps you logged in. It is needed for the site to work, lasts {30} days, and is removed when you log out.
+        Your choice of light or dark mode is saved in your browser only. There are no tracking or advertising cookies.
+      </p>
+
+      <h2>Why we use it</h2>
+      <p>
+        Only to run the training: to let you log in, show you the courses for your training, save your progress, mark your tests, and let mentors and
+        training staff follow how you are doing. The legal basis is our legitimate interest in providing the training you have chosen to use
+        (GDPR article 6(1)(f)). We don’t use your data for anything else, and we don’t make automated decisions about you, apart from tests being marked
+        automatically against their answers.
+      </p>
+
+      <h2>Who can see it</h2>
+      <ul>
+        <li><b>You</b> see your own details, progress and results.</li>
+        <li><b>Mentors</b> see test results, so they can mark them, and the name and CID of anyone booked on a practice session.</li>
+        <li><b>Training staff</b> see everyone’s progress, results and trainings, so they can run the training.</li>
+        <li>Other students can’t see your data. When you offer practice sessions as a mentor, students see your name on them.</li>
+      </ul>
+      <p>We don’t sell your data or give it to anyone else. These services handle it for us:</p>
+      <ul>
+        <li>
+          <b>Cloudflare</b> hosts the site and its database. Cloudflare processes the data on our behalf under its data processing terms, and its servers
+          can be outside the EU.
+        </li>
+        <li><b>VATSIM</b> handles the login. What VATSIM itself does with your data is described in VATSIM’s <a href="https://vatsim.net/docs/policy/privacy-policy">privacy policy</a>.</li>
+        <li>
+          <b>YouTube and Vimeo</b>: some lessons show a video from them. The video is loaded from their servers when you open that lesson, and they
+          see your IP address as with any video you watch. YouTube videos use YouTube’s privacy-enhanced mode.
+        </li>
+      </ul>
+
+      <h2>How long we keep it</h2>
+      <ul>
+        <li>Your account and everything linked to it are kept while you use the site, and deleted when you delete them yourself.</li>
+        <li>If you don’t log in for {years} years, your account and everything linked to it are deleted automatically.</li>
+        <li>A login session ends after 30 days, or when you log out.</li>
+      </ul>
+
+      <h2>Your rights</h2>
+      <p>You have the right to:</p>
+      <ul>
+        <li><b>Get a copy</b> of your data. Use <a href="/account/#data">Download my data</a> under Personal details.</li>
+        <li><b>Have it deleted.</b> Use <a href="/account/#data">Delete my account and data</a> under Personal details, or ask us to do it.</li>
+        <li><b>Have it corrected.</b> Your name and rating come from VATSIM, so change them there; they update here at your next login. Ask training staff about anything else.</li>
+        <li><b>Object</b> to how we use your data, or ask us to restrict it.</li>
+        <li>
+          <b>Complain</b> to the Swedish data protection authority, <a href="https://www.imy.se/en/">IMY (Integritetsskyddsmyndigheten)</a>, or the
+          authority where you live.
+        </li>
+      </ul>
+      <p>We answer requests within one month.</p>
+
+      <h2>Children</h2>
+      <p>VATSIM members must be at least 13 years old, so Echo Sierra is used by people aged 13 and over.</p>
+
+      <h2>Changes</h2>
+      <p>If this notice changes, the date at the top changes with it. Important changes are also announced on the site.</p>
+    </article>
+  </div>
+</Base>
+
+<style>
+  .app .pv {
+    max-width: none;
+  }
+  .pv > * {
+    max-width: 44rem;
+  }
+  .pv h2 {
+    margin-top: 2.2rem;
+  }
+  .pv h3 {
+    margin-top: 1.3rem;
+    font-size: var(--step-0);
+  }
+  .short {
+    padding: 1.1rem 1.3rem;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+  }
+  .short h2 {
+    margin-top: 0;
+    font-size: var(--step-1);
+  }
+  .short ul {
+    margin-bottom: 0;
+  }
+</style>

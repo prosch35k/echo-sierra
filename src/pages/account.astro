@@ -19,6 +19,8 @@ const { results: bookings } = await db()
   .bind(u.cid)
   .all<{ start_at: number; end_at: number; place: string; mentor: string; lesson_slug: string; lesson: string; course_slug: string }>();
 const courses = (await coursesFor(u)).filter((c) => c.lessons > 0);
+const del = Astro.url.searchParams.get('del');
+const why = Astro.url.searchParams.get('why') ?? '';
 
 const M = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 const W = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
@@ -89,11 +91,84 @@ const hm = (t: number) => new Date(t * 1000).toISOString().slice(11, 16).replace
           )
         }
       </div>
+
+      <div class="panel data-panel" id="data">
+        <h2 class="h">Your data</h2>
+        <p class="small">
+          Echo Sierra keeps your CID, name and rating from VATSIM, plus what you do here: lessons done, test answers and results, and booked sessions.
+          The <a href="/privacy/">privacy notice</a> explains it all.
+        </p>
+        <p><a class="btn btn-quiet btn-small" href="/account/data" download>Download my data</a></p>
+        <details class="danger-zone" open={del ? true : undefined}>
+          <summary>Delete my account and data</summary>
+          <div class="dz">
+            <p class="small">
+              This deletes your account, your progress, your test answers and results, your bookings and your notifications. It can’t be undone.{' '}
+              {u.role !== 'student' && 'Work you did as staff or mentor, such as lesson edits and marks, stays but no longer shows your name. '}
+              If you log in again later, you start with a new, empty account.
+            </p>
+            {del === 'confirm' && <p class="notice error small" role="alert">The CID you typed didn’t match. Nothing was deleted.</p>}
+            {del === 'blocked' && <p class="notice error small" role="alert">{why}</p>}
+            <form method="post" action="/account/delete" class="dz-form" data-once>
+              <label class="field">
+                Type your CID ({u.cid}) to confirm
+                <input type="text" name="confirm" inputmode="numeric" autocomplete="off" required />
+              </label>
+              <button class="btn btn-small btn-danger" type="submit">Delete everything</button>
+            </form>
+          </div>
+        </details>
+      </div>
     </section>
   </div>
 </Base>
 
+<script>
+  document.querySelectorAll<HTMLFormElement>('form[data-once]').forEach((f) =>
+    f.addEventListener('submit', () => {
+      const b = f.querySelector('button');
+      if (b) b.disabled = true;
+    }),
+  );
+</script>
+
 <style>
+  .data-panel {
+    grid-column: 1 / -1;
+    max-width: 44rem;
+  }
+  .danger-zone {
+    border-top: 1px solid var(--rule);
+    padding-top: 0.8rem;
+  }
+  .danger-zone summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--bad-ink);
+    width: fit-content;
+  }
+  .dz {
+    display: grid;
+    gap: 0.7rem;
+    margin-top: 0.7rem;
+  }
+  .dz-form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    align-items: end;
+  }
+  .dz-form .field {
+    flex: 0 1 16rem;
+  }
+  .btn-danger {
+    background: var(--bad-strong, #b3261e);
+    border-color: var(--bad-strong, #b3261e);
+    color: #fff;
+  }
+  .btn-danger:hover {
+    filter: brightness(1.08);
+  }
   .acc {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));

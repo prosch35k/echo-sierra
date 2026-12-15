@@ -6,6 +6,7 @@ import { adminCids, ROLE_LABEL, splitTrainings, TRAININGS_SQL, type Role, type U
 import { ICONS } from '../../lib/icons';
 import { trainings } from '../../server/trainings';
 import { fmtDate } from '../../server/courses';
+import { cantDelete, deletePerson } from '../../server/privacy';
 export const prerender = false;
 
 const u = Astro.locals.user;
@@ -46,6 +47,14 @@ if (Astro.request.method === 'POST') {
     const code = String(f.get('code') ?? '');
     if (!TRAININGS.includes(code)) err = 'Unknown training.';
     else await d.prepare("INSERT OR IGNORE INTO user_trainings (cid, code) SELECT cid, ? FROM users WHERE cid = ? AND role <> 'staff'").bind(code, cid).run();
+  } else if (action === 'delete-person') {
+    // A person asked to have their data deleted (for example by email).
+    if (cid === u.cid) err = 'To delete your own account, use Personal details.';
+    else if ((err = await cantDelete(cid))) {
+    } else {
+      await deletePerson(cid);
+      return Astro.redirect(`${Astro.url.pathname}${Astro.url.search}`);
+    }
   } else if (action === 'remove-training') {
     await d.prepare('DELETE FROM user_trainings WHERE cid = ? AND code = ?').bind(cid, String(f.get('code') ?? '')).run();
   }
@@ -172,7 +181,16 @@ const people = rows.map((r) => ({ ...r, trainings: splitTrainings(r.trainings), 
                     </td>
                   </tr>
                   <tr class="prog-row" id={`prog${p.cid}`} hidden>
-                    <td colspan="7"><div class="prog" aria-live="polite"></div></td>
+                    <td colspan="7">
+                      <div class="prog" aria-live="polite"></div>
+                      {p.cid !== u.cid && (
+                        <form method="post" class="pdel" data-confirm={`Delete ${p.label} and all their data? Their progress, test answers and results, bookings and notifications are removed. This can't be undone.`}>
+                          <input type="hidden" name="action" value="delete-person" />
+                          <input type="hidden" name="cid" value={p.cid} />
+                          <button type="submit" class="linkish small">Delete this person and their data</button>
+                        </form>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -188,6 +206,12 @@ const people = rows.map((r) => ({ ...r, trainings: splitTrainings(r.trainings), 
 </Base>
 
 <script>
+  document.querySelectorAll<HTMLFormElement>('form[data-confirm]').forEach((f) =>
+    f.addEventListener('submit', (e) => {
+      if (!confirm(f.dataset.confirm!)) e.preventDefault();
+      else f.querySelector('button')!.disabled = true;
+    }),
+  );
   // Progress: opens under the person's row, loaded the first time it's opened.
   type Prog = { courses: { title: string; slug: string; training: string; lessons: number; done: number; last: number | null; next: string | null; tests: { title: string; slug: string; state: 'passed' | 'pending' | 'failed'; best: number | null }[] }[] };
   const MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
@@ -314,6 +338,13 @@ const people = rows.map((r) => ({ ...r, trainings: splitTrainings(r.trainings), 
     color: var(--ink);
     background: var(--surface);
     font-weight: 400;
+  }
+  .pdel {
+    margin-top: 0.5rem;
+    text-align: right;
+  }
+  .pdel button {
+    color: var(--bad-ink);
   }
   /* Progress toggle and panel */
   td.more {

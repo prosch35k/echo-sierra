@@ -22,8 +22,8 @@ async function list() {
       .prepare(
         `SELECT t.id, t.text, t.assignee, t.due, t.position, t.done_at, t.created_at, t.updated_at,
            coalesce(nullif(a.name, ''), 'CID ' || t.assignee) AS assignee_name,
-           coalesce(nullif(c.name, ''), 'CID ' || t.created_by) AS created_name,
-           coalesce(nullif(b.name, ''), 'CID ' || t.done_by) AS done_name
+           CASE WHEN t.created_by = 0 THEN 'former staff member' ELSE coalesce(nullif(c.name, ''), 'CID ' || t.created_by) END AS created_name,
+           CASE WHEN t.done_by = 0 THEN 'former staff member' ELSE coalesce(nullif(b.name, ''), 'CID ' || t.done_by) END AS done_name
          FROM staff_todos t LEFT JOIN users a ON a.cid = t.assignee LEFT JOIN users c ON c.cid = t.created_by LEFT JOIN users b ON b.cid = t.done_by
          ORDER BY t.done_at IS NOT NULL, CASE WHEN t.done_at IS NULL THEN t.position END, t.done_at DESC`,
       )

@@ -17,5 +17,7 @@ export const links = {
   bugs: 'https://github.com/prosch35k/echo-sierra/issues/new',
   discord: 'https://discord.com/invite/sXrCvNhvUe',
   email: 'training-sweden@vatsim-scandinavia.org',
+  /** Where privacy requests go; shown in the privacy notice. Leave empty to show the CID contact instead. */
+  privacyEmail: '',
   observer: 'https://wiki.vatsim-scandinavia.org/books/general/page/observers-guide',
 };

@@ -254,7 +254,7 @@ const unpublished = drafts + changed;
 const { results: amendments } = course
   ? await db()
       .prepare(
-        `SELECT a.id, a.made_on, a.text, coalesce(nullif(u.name, ''), 'CID ' || a.cid) AS who
+        `SELECT a.id, a.made_on, a.text, CASE WHEN a.cid = 0 THEN 'Former staff member' ELSE coalesce(nullif(u.name, ''), 'CID ' || a.cid) END AS who
          FROM course_amendments a LEFT JOIN users u ON u.cid = a.cid WHERE a.course_id = ? ORDER BY a.made_on, a.id`,
       )
       .bind(course.id)

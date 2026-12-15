@@ -38,7 +38,7 @@ const year = new Date().getFullYear();
 
   <div class="wrap legal">
     <p>For flight simulation on the VATSIM network only. Not for real-world aviation or navigation.</p>
-    <p class="data">© {year} Echo Sierra</p>
+    <p class="data"><a href={url('privacy/')}>Privacy</a> · © {year} Echo Sierra</p>
   </div>
 </footer>
 
@@ -93,6 +93,10 @@ const year = new Date().getFullYear();
     border-top: 1px solid var(--night-rule);
     font-size: 0.85rem;
     color: var(--night-ink-2);
+  }
+  .legal a {
+    color: var(--night-ink);
+    text-underline-offset: 0.2em;
   }
   @media (max-width: 720px) {
     .grid {

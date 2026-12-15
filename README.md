@@ -85,7 +85,7 @@ GitHub settings (**Settings → Secrets and variables → Actions**):
 
 The VATSIM client's redirect URL is `https://<site address>/auth/callback`.
 
-**Still to do before real use:** register the real VATSIM Connect client (VATSCA's director), switch `VATSIM_AUTH_URL`, remove `TEST_LOGIN_KEY`, and add a privacy notice (below).
+**Still to do before real use:** register a VATSIM Connect organisation and OAuth client (with `https://<your domain>/auth/callback` as the redirect URL), switch `VATSIM_AUTH_URL`, and remove `TEST_LOGIN_KEY`.
 
 Backups: Cloudflare D1 Time Travel restores the database to any point in the last 7 days (30 on the paid plan).
 
@@ -104,7 +104,14 @@ The approach chart on the home page (ESZZ) and the Norrvik airspace are fictiona
 
 ## Privacy
 
-The site stores each user's CID, name, rating, role, trainings, lesson progress, quiz and test answers and marks, and booking sign-ups. Before real students use it, add a short privacy notice saying so and who to contact to have data removed. Deleting a user removes their progress, attempts and sign-ups too.
+The privacy notice is at `/privacy/` (`src/pages/privacy.astro`). What it promises is done in `src/server/privacy.ts`:
+
+- **Download my data** (Personal details) gives a JSON file with everything stored about the person.
+- **Delete my account and data** (Personal details) removes the account, progress, quiz and test attempts, bookings and notifications. Work done as staff or mentor stays, without their name.
+- Training staff can delete a person from **Access** (open the person's progress), for requests that come in by email.
+- Accounts with no login for two years are deleted automatically (`INACTIVE_DAYS`), checked now and then at login.
+
+Set `links.privacyEmail` in `src/lib.ts` to show an email address for privacy requests. If you change what is stored, update the notice and `exportData` / `deletePerson` with it.
 
 ## Contributing
 

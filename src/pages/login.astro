@@ -11,6 +11,7 @@ const TRAININGS = await trainings();
 const next = safeNext(Astro.url.searchParams.get('next'));
 if (Astro.locals.user) return Astro.redirect(next);
 const error = Astro.url.searchParams.get('error');
+const deleted = Astro.url.searchParams.get('deleted') === '1';
 const dev = testLoginOn();
 const askKey = needsKey();
 const ready = vatsimConfigured();
@@ -27,7 +28,8 @@ const testUsers = [
     <div class="box">
       <p class="crumb data"><a href="/">Echo Sierra</a> / Log in</p>
       <h1>Log in</h1>
-      <p class="muted">Use your VATSIM account. Echo Sierra only receives your CID, name and rating.</p>
+      {deleted && <p class="notice ok" role="status">Your account and all its data have been deleted.</p>}
+      <p class="muted">Use your VATSIM account. Echo Sierra keeps only your CID, name and rating from it. See the <a href="/privacy/">privacy notice</a>.</p>
       {error && <p class="notice error" role="alert">{error}</p>}
       <a class={`btn btn-primary vatsim${ready ? '' : ' off'}`} href={`/auth/vatsim?next=${encodeURIComponent(next)}`} aria-disabled={!ready}>
         Log in with VATSIM

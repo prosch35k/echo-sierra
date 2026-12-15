@@ -6,6 +6,7 @@
  * Roles (student / mentor / staff) and the trainings a person has are kept by Echo Sierra itself
  * and set by training staff on the Access page. CIDs in ADMIN_CIDS are always staff.
  */
+import { purgeOld } from './privacy';
 import { env } from 'cloudflare:workers';
 import type { AstroCookies } from 'astro';
 import { db, now } from './db';
@@ -51,6 +52,8 @@ export async function signIn(cookies: AstroCookies, secure: boolean, p: { cid: n
     )
     .bind(p.cid, p.name, p.rating, staff ? 'staff' : 'student', t, staff ? 1 : 0)
     .run();
+  // Now and then (about one login in twenty), clear out old accounts and expired records.
+  if (Math.random() < 0.05) await purgeOld().catch(() => {});
   const id = randomId();
   await d.batch([
     d.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(t),
