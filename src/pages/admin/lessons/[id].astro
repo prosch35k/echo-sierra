@@ -70,13 +70,6 @@ const state = {
           <button class="linkish small" type="button" id="unpublish" hidden>Unpublish (hide from students)</button>
         </section>
         <section class="panel">
-          <h2 class="h">Address</h2>
-          <label class="field">
-            <span class="addr data"><span class="muted">/learn/{course.slug}/</span><b id="slug"></b>/</span>
-            <span class="hint">Follows the lesson title.</span>
-          </label>
-        </section>
-        <section class="panel">
           <h2 class="h">Published versions</h2>
           <ul class="revs" id="revs"></ul>
         </section>
@@ -162,7 +155,6 @@ const state = {
         dirty = false;
         const r = await api('PUT', { title, blocks });
         slug = r.slug;
-        $('#slug').textContent = slug;
         $('#updated').textContent = 'just now';
         setStatus('Draft saved', 'ok');
         renderSide();
@@ -627,7 +619,6 @@ const state = {
     title = titleIn.value;
     touch();
   });
-  $('#slug').textContent = slug;
   $('#save').onclick = () => save();
   $('#publish').onclick = async () => {
     const quizzes = blocks.filter((b) => b.type === 'quiz') as QuizB[];
@@ -789,10 +780,6 @@ const state = {
     gap: 0.5rem;
     padding: 0.45rem 0;
     border-top: 1px solid var(--rule);
-  }
-  .addr {
-    font-size: 0.85rem;
-    word-break: break-all;
   }
   .help code {
     font-size: 0.85em;
