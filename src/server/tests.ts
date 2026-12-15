@@ -6,6 +6,7 @@ import { db, now } from './db';
 import { canRead, canSeeAll, type User } from './auth';
 import { docHtml, parseBlocks, type QuizBlock } from './blocks';
 import { lessonHidden } from './courses';
+import { notify } from './notify';
 import { answered, forStudent, rightAnswer, score, worth, type Answer, type Question } from '../lib/quiz';
 
 export interface AttemptRow {
@@ -105,7 +106,19 @@ export async function finish(a: AttemptRow, answers?: Answer[]) {
     )
     .bind(JSON.stringify(ans), JSON.stringify(marks), needsPerson ? null : got, total, needsPerson ? 'submitted' : 'marked', t, needsPerson ? null : t, a.id)
     .run();
+  // Written answers to mark: tell training staff. The notification goes away for everyone once someone marks it.
+  if (needsPerson && !a.preview) {
+    const info = await db()
+      .prepare("SELECT coalesce(nullif(u.name, ''), 'CID ' || u.cid) AS name, l.title FROM users u, lessons l WHERE u.cid = ? AND l.id = ?")
+      .bind(a.cid, a.lesson_id)
+      .first<{ name: string; title: string }>();
+    const { results: staff } = await db().prepare("SELECT cid FROM users WHERE role = 'staff'").all<{ cid: number }>();
+    await notify(staff.map((s) => ({ cid: s.cid, text: `${info?.name ?? 'A student'} handed in ${info?.title ?? 'a test'}. It needs marking.`, link: markingLink(a.id) })));
+  }
 }
+
+/** Where a handed-in test is marked; also identifies its "needs marking" notifications. */
+export const markingLink = (id: number) => `/admin/marking/${id}/`;
 
 /** Hand in attempts whose time is up, with the answers saved so far. */
 export async function closeExpired(rows: AttemptRow[]) {

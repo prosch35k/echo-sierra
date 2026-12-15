@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
 import { db, now } from '../../../server/db';
 import { body, handle, json, need } from '../../../server/http';
-import { markerOk, parse, passed, type AttemptRow } from '../../../server/tests';
+import { markerOk, markingLink, parse, passed, type AttemptRow } from '../../../server/tests';
 import { parseBlocks, type QuizBlock } from '../../../server/blocks';
 import { notify } from '../../../server/notify';
 import { worth, type Question } from '../../../lib/quiz';
@@ -55,6 +55,8 @@ export const POST: APIRoute = ({ request, locals }) =>
       .prepare("UPDATE test_attempts SET marks = ?, comments = ?, score = ?, status = 'marked', marked_at = ?, marked_by = ? WHERE id = ?")
       .bind(JSON.stringify(marks), JSON.stringify(comments), score, now(), u.cid, a.id)
       .run();
+    // It's marked: the "needs marking" notification disappears for every staff member.
+    if (first) await d.prepare('DELETE FROM notifications WHERE link = ?').bind(markingLink(a.id)).run();
     const quiz = parseBlocks(lesson?.published_blocks ?? lesson?.blocks).find((x) => x.id === a.block_id && x.type === 'quiz') as QuizBlock | undefined;
     const ok = passed({ pass: quiz?.pass ?? 0 }, { score, total: a.total, status: 'marked' });
     const pct = a.total ? Math.round((score / a.total) * 1000) / 10 : 100;
