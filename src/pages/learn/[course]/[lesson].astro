@@ -155,19 +155,28 @@ const firstNeeded = locked.length ? all.find((l) => l.title === locked[0]) : nul
       return (await r.json()) as BookData;
     };
     let formOpen = false;
+    let draft: Record<string, string> = {};   // what the mentor typed, kept if saving fails
+    /** A typed UTC time to HHMM: accepts 1800, 18:00, 18.00, 930, 9:30 and 18 (= 1800). */
+    const parseTime = (raw: string) => {
+      const t = raw.trim().replace(/z$/i, '');
+      const m = /^(\d{1,2})(?:[:.]?(\d{2}))?$/.exec(t) || /^(\d)(\d{2})$/.exec(t);
+      if (!m) return null;
+      const h = Number(m[1]), mi = Number(m[2] ?? 0);
+      return h < 24 && mi < 60 ? `${String(h).padStart(2, '0')}${String(mi).padStart(2, '0')}` : null;
+    };
     const render = (b: BookData, err = '') => {
       const today = Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate()) / 1000;
-      const times = [...Array(96)].map((_, i) => `${String(Math.floor(i / 4)).padStart(2, '0')}${String((i % 4) * 15).padStart(2, '0')}`);
-      const opt = (v: string, sel: string) => `<option value="${v}"${v === sel ? ' selected' : ''}>${v}Z</option>`;
+      const iso = (t: number) => new Date(t * 1000).toISOString().slice(0, 10);
       const form = b.me.canAdd
         ? `<div class="bk-add">${formOpen
             ? `<div class="bk-form">
-                <label class="field">Date<select data-f="date">${[...Array(120)].map((_, i) => `<option value="${today + i * 86400}">${day(today + i * 86400)}</option>`).join('')}</select></label>
-                <label class="field">From<select data-f="from">${times.map((t) => opt(t, '1800')).join('')}</select></label>
-                <label class="field">To<select data-f="to">${times.map((t) => opt(t, '2000')).join('')}</select></label>
-                <label class="field">Where<select data-f="place">${b.places.map((p) => `<option>${esc(p)}</option>`).join('')}</select></label>
-                <label class="field">Places<input type="number" data-f="seats" min="1" max="50" value="1"></label>
-                <label class="field wide">Note <span class="hint">(optional)</span><input type="text" data-f="note" maxlength="300" placeholder="For example: bring your questions about phraseology"></label>
+                <label class="field">Date<input type="date" data-f="date" min="${iso(today)}" value="${esc(draft.date || iso(today))}" required></label>
+                <label class="field"><span>From <span class="hint">(Z)</span></span><input type="text" data-f="from" data-time inputmode="numeric" autocomplete="off" maxlength="5" placeholder="1800" value="${esc(draft.from || '1800')}" aria-describedby="bk-th-${esc(blockId)}"></label>
+                <label class="field"><span>To <span class="hint">(Z)</span></span><input type="text" data-f="to" data-time inputmode="numeric" autocomplete="off" maxlength="5" placeholder="2000" value="${esc(draft.to || '2000')}" aria-describedby="bk-th-${esc(blockId)}"></label>
+                <label class="field">Where<select data-f="place">${b.places.map((p) => `<option${p === draft.place ? ' selected' : ''}>${esc(p)}</option>`).join('')}</select></label>
+                <label class="field">Places<input type="number" data-f="seats" min="1" max="50" value="${esc(draft.seats || '1')}"></label>
+                <p class="wide small muted bk-th" id="bk-th-${esc(blockId)}">Type times in UTC as 1800, 18:00, 18.00 or just 18.</p>
+                <label class="field wide"><span>Note <span class="hint">(optional)</span></span><input type="text" data-f="note" maxlength="300" placeholder="For example: bring your questions about phraseology" value="${esc(draft.note || '')}"></label>
                 <div class="row"><button type="button" class="btn btn-primary btn-small" data-act="save">Add session</button><button type="button" class="linkish small" data-act="close">Cancel</button></div>
               </div>`
             : `<button type="button" class="btn btn-quiet btn-small" data-act="open">+ Add session</button>`}</div>`
@@ -196,28 +205,44 @@ const firstNeeded = locked.length ? all.find((l) => l.title === locked[0]) : nul
           }).join('')}</ul>`
         : `<p class="small muted bk-none">${b.me.canAdd ? 'No sessions yet. Add one for students to sign up to.' : 'No sessions to book right now. Check back later.'}</p>`;
       root.innerHTML = (err ? `<p class="notice error small">${esc(err)}</p>` : '') + list + form;
+      // Time fields: tidy what was typed into HHMM when leaving the field, and flag anything that isn't a time.
+      root.querySelectorAll<HTMLInputElement>('[data-time]').forEach((inp) => {
+        const check = () => {
+          const t = parseTime(inp.value);
+          if (t) inp.value = t;
+          inp.setCustomValidity(t || !inp.value.trim() ? '' : 'Type a time like 1800, 18:00, 18.00 or 18.');
+          inp.classList.toggle('bad', !t && !!inp.value.trim());
+        };
+        inp.addEventListener('blur', check);
+        inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { check(); root.querySelector<HTMLButtonElement>('[data-act="save"]')?.click(); } });
+      });
       const v = (k: string) => root.querySelector<HTMLInputElement>(`[data-f="${k}"]`)!.value;
       root.querySelectorAll<HTMLElement>('[data-act]').forEach((el) =>
         el.addEventListener('click', async () => {
           const act = el.dataset.act!;
-          if (act === 'open' || act === 'close') { formOpen = act === 'open'; return render(b); }
+          if (act === 'open' || act === 'close') { formOpen = act === 'open'; if (act === 'close') draft = {}; return render(b); }
           if (act === 'delete' && !confirm(Number(el.dataset.n) ? `Remove this session? ${el.dataset.n} signed-up student${el.dataset.n === '1' ? '' : 's'} will lose their place.` : 'Remove this session?')) return;
           if (act === 'remove' && !confirm('Remove this student from the session?')) return;
           if (act === 'signup' && b.sessions.find((x) => x.id === Number(el.dataset.s))?.locked && !confirm('This session starts within 24 hours. Once you sign up, you can’t cancel here. Sign up?')) return;
           if (act === 'cancel' && !confirm('Cancel your place? You can’t cancel within 24 hours of the session.')) return;
           let payload: any = { action: act, session: Number(el.dataset.s), cid: Number(el.dataset.cid) };
           if (act === 'save') {
-            const d0 = Number(v('date'));
+            draft = { date: v('date'), from: v('from'), to: v('to'), place: v('place'), seats: v('seats'), note: v('note') };
+            const from = parseTime(v('from')), to = parseTime(v('to'));
+            if (!v('date')) return render(b, 'Pick a date.');
+            if (!from || !to) return render(b, `“${!from ? v('from') : v('to')}” isn’t a time. Type it like 1800, 18:00, 18.00 or 18.`);
+            draft.from = from; draft.to = to;
+            const d0 = Date.parse(`${v('date')}T00:00:00Z`) / 1000;
             const toS = (x: string) => d0 + Number(x.slice(0, 2)) * 3600 + Number(x.slice(2)) * 60;
-            let end = toS(v('to'));
-            const start = toS(v('from'));
+            let end = toS(to);
+            const start = toS(from);
             if (end <= start) end += 86400; // ends after midnight
             payload = { action: 'add', start, end, place: v('place'), seats: Number(v('seats')), note: v('note') };
           }
           (el as HTMLButtonElement).disabled = true;
           try {
             const nb = await api(payload);
-            if (act === 'save') formOpen = false;
+            if (act === 'save') { formOpen = false; draft = {}; }
             render(nb);
           } catch (e) {
             render(b, (e as Error).message);

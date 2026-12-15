@@ -988,12 +988,23 @@ figcaption {
 }
 .bk-form {
   display: grid;
-  grid-template-columns: 2fr 1fr 1fr 1.3fr 0.8fr;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 0.9fr) minmax(0, 0.9fr) minmax(0, 1.3fr) minmax(0, 0.8fr);
   gap: 0.7rem;
   background: var(--paper);
   border: 1px solid var(--rule);
   border-radius: 3px;
   padding: 1rem;
+}
+.bk-form .bk-th {
+  margin: -0.3rem 0 0;
+}
+.bk-form input[data-time] {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+.app .bk-form input.bad {
+  border-color: var(--bad-ink);
+  background: var(--bad-bg);
 }
 .bk-form .wide,
 .bk-form .row {
@@ -1012,7 +1023,10 @@ figcaption {
     justify-self: start;
   }
   .bk-form {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .bk-form label:first-child {
+    grid-column: 1 / -1;
   }
 }
 
