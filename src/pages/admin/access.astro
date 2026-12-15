@@ -112,7 +112,7 @@ const people = rows.map((r) => ({ ...r, trainings: splitTrainings(r.trainings), 
           <div class="scroll">
             <table class="list stack">
               <thead>
-                <tr><th>Name</th><th>CID</th><th>Rating</th><th>Role</th><th>Trainings</th><th>Last seen</th></tr>
+                <tr><th>Name</th><th>CID</th><th>Rating</th><th>Role</th><th>Trainings</th><th>Last seen</th><th><span class="sr-only">Progress</span></th></tr>
               </thead>
               <tbody>
                 {people.map((p) => (
@@ -165,6 +165,14 @@ const people = rows.map((r) => ({ ...r, trainings: splitTrainings(r.trainings), 
                       )}
                     </td>
                     <td class="data muted" data-label="Last seen">{p.last_seen ? fmtDate(p.last_seen) : 'Never'}</td>
+                    <td class="more act">
+                      <button type="button" class="pbtn" data-prog={p.cid} aria-expanded="false" aria-controls={`prog${p.cid}`} title="Show progress">
+                        <span class="pbtn-t">Progress</span><Fragment set:html={ICONS.chevron(16)} />
+                      </button>
+                    </td>
+                  </tr>
+                  <tr class="prog-row" id={`prog${p.cid}`} hidden>
+                    <td colspan="7"><div class="prog" aria-live="polite"></div></td>
                   </tr>
                 ))}
               </tbody>
@@ -180,6 +188,58 @@ const people = rows.map((r) => ({ ...r, trainings: splitTrainings(r.trainings), 
 </Base>
 
 <script>
+  // Progress: opens under the person's row, loaded the first time it's opened.
+  type Prog = { courses: { title: string; slug: string; training: string; lessons: number; done: number; last: number | null; next: string | null; tests: { title: string; slug: string; state: 'passed' | 'pending' | 'failed'; best: number | null }[] }[] };
+  const MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+  const day = (t: number) => {
+    const d = new Date(t * 1000);
+    return `${String(d.getUTCDate()).padStart(2, '0')} ${MON[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+  };
+  const esc = (x: unknown) => String(x ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+  const STATE = { passed: 'Passed', pending: 'Awaiting marking', failed: 'Not passed' };
+  const draw = (d: Prog) =>
+    d.courses.length === 0
+      ? '<p class="small muted">No courses yet. Give them a training with the + to open its courses.</p>'
+      : d.courses
+          .map((c) => {
+            const pct = c.lessons ? Math.round((c.done / c.lessons) * 100) : 0;
+            return `<section class="pc">
+              <div class="pc-head">
+                <a class="pc-title" href="/learn/${esc(c.slug)}/">${esc(c.title)}</a>
+                <span class="pc-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${c.lessons}" aria-valuenow="${c.done}" aria-label="${esc(c.title)} progress"><i style="width:${pct}%"></i></span>
+                <span class="data small">${c.done} / ${c.lessons} lessons · ${pct}%</span>
+              </div>
+              <p class="pc-meta small muted">${c.last ? `Last completed a lesson ${day(c.last)}` : 'Hasn’t completed a lesson yet'}${c.next ? ` · Next: <b>${esc(c.next)}</b>` : c.lessons ? ' · <b class="ok">Course finished</b>' : ''}</p>
+              ${
+                c.tests.length
+                  ? `<ul class="pc-tests">${c.tests
+                      .map((t) => `<li class="t-${t.state}"><span>${esc(t.title)}</span><b>${STATE[t.state]}${t.best != null && t.state !== 'pending' ? ` · ${t.best}%` : ''}</b></li>`)
+                      .join('')}</ul>`
+                  : ''
+              }
+            </section>`;
+          })
+          .join('');
+  document.querySelectorAll<HTMLButtonElement>('[data-prog]').forEach((b) =>
+    b.addEventListener('click', async () => {
+      const row = document.getElementById(`prog${b.dataset.prog}`)!;
+      const open = b.getAttribute('aria-expanded') !== 'true';
+      b.setAttribute('aria-expanded', String(open));
+      b.closest('tr')!.classList.toggle('is-open', open);
+      row.hidden = !open;
+      const box = row.querySelector<HTMLElement>('.prog')!;
+      if (!open || box.dataset.loaded) return;
+      box.innerHTML = '<p class="small muted">Loading…</p>';
+      try {
+        const r = await fetch(`/api/admin/progress?cid=${b.dataset.prog}`);
+        if (!r.ok) throw new Error(await r.text());
+        box.innerHTML = draw(await r.json());
+        box.dataset.loaded = '1';
+      } catch (e) {
+        box.innerHTML = `<p class="small bad">Couldn’t load progress: ${esc((e as Error).message)}</p>`;
+      }
+    }),
+  );
   // + Add person: focus the CID box when it opens; close on a click elsewhere.
   const addp = document.querySelector<HTMLDetailsElement>('details.addp');
   addp?.addEventListener('toggle', () => addp.open && addp.querySelector<HTMLInputElement>('input[name=cid]')?.focus());
@@ -254,6 +314,163 @@ const people = rows.map((r) => ({ ...r, trainings: splitTrainings(r.trainings), 
     color: var(--ink);
     background: var(--surface);
     font-weight: 400;
+  }
+  /* Progress toggle and panel */
+  td.more {
+    width: 1%;
+    text-align: right;
+  }
+  .pbtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    border: 0;
+    background: none;
+    border-radius: 4px;
+    padding: 0.35rem;
+    color: var(--ink-2);
+    font: inherit;
+    font-size: var(--step--1);
+    cursor: pointer;
+  }
+  .pbtn:hover {
+    background: var(--hover);
+    color: var(--ink);
+  }
+  .pbtn :global(svg) {
+    transform: rotate(90deg);
+    transition: transform 0.2s var(--ease-out);
+  }
+  .pbtn[aria-expanded='true'] :global(svg) {
+    transform: rotate(-90deg);
+  }
+  .pbtn-t {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  tr.is-open td {
+    border-bottom-color: transparent;
+  }
+  tr.prog-row > td {
+    padding: 0 0 1rem;
+  }
+  .prog {
+    display: grid;
+    gap: 0.6rem;
+    padding: 0.9rem 1rem;
+    background: var(--surface-2);
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+  }
+  .prog :global(.pc + .pc) {
+    border-top: 1px solid var(--rule);
+    padding-top: 0.7rem;
+  }
+  .prog :global(.pc-head) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 1rem;
+  }
+  .prog :global(.pc-title) {
+    font-weight: 700;
+    color: var(--ink);
+    text-decoration: none;
+    min-width: 10rem;
+  }
+  .prog :global(.pc-title:hover) {
+    color: var(--magenta);
+  }
+  .prog :global(.pc-bar) {
+    flex: 1 1 8rem;
+    max-width: 16rem;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--rule);
+    overflow: hidden;
+  }
+  .prog :global(.pc-bar i) {
+    display: block;
+    height: 100%;
+    background: var(--magenta);
+    border-radius: 3px;
+  }
+  .prog :global(.pc-meta) {
+    margin: 0.25rem 0 0;
+  }
+  .prog :global(.pc-meta b) {
+    color: var(--ink-2);
+    font-weight: 600;
+  }
+  .prog :global(.pc-meta b.ok) {
+    color: var(--ok-ink);
+  }
+  .prog :global(.pc-tests) {
+    list-style: none;
+    margin: 0.5rem 0 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+  .prog :global(.pc-tests li) {
+    display: inline-flex;
+    gap: 0.5rem;
+    padding: 0.2rem 0.6rem;
+    border-radius: 4px;
+    font-size: var(--step--1);
+    border: 1px solid var(--rule);
+    background: var(--surface);
+  }
+  .prog :global(.pc-tests li.t-passed) {
+    background: var(--ok-bg);
+    border-color: transparent;
+  }
+  .prog :global(.pc-tests li.t-passed b) {
+    color: var(--ok-ink);
+  }
+  .prog :global(.pc-tests li.t-pending) {
+    background: var(--warn-bg);
+    border-color: transparent;
+  }
+  .prog :global(.pc-tests li.t-pending b) {
+    color: var(--warn-ink);
+  }
+  .prog :global(.pc-tests li.t-failed) {
+    background: var(--bad-bg);
+    border-color: transparent;
+  }
+  .prog :global(.pc-tests li.t-failed b) {
+    color: var(--bad-ink);
+  }
+  .prog :global(.bad) {
+    color: var(--bad-ink);
+  }
+  @media (max-width: 640px) {
+    td.more {
+      width: auto;
+      text-align: left;
+    }
+    .pbtn {
+      padding-inline: 0;
+    }
+    .pbtn-t {
+      position: static;
+      width: auto;
+      height: auto;
+      clip-path: none;
+    }
+    tr.prog-row:not([hidden]) {
+      display: block;
+      border-bottom: 1px solid var(--rule);
+      padding-bottom: 0.8rem;
+    }
+    tr.is-open {
+      border-bottom: 0 !important;
+    }
   }
   .chips {
     display: flex;
