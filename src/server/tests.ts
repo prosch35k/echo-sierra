@@ -82,7 +82,7 @@ export const parse = <T>(s: string, d: T): T => {
 };
 const round = (n: number) => Math.round(n * 100) / 100;
 
-/** Automatic marks: points for each question, null for essays that a mentor marks. */
+/** Automatic marks: points for each question, null for essays that training staff mark. */
 export function autoMarks(qs: Question[], answers: Answer[]) {
   return qs.map((q, k) => {
     const f = score(q, answers[k] ?? null);
@@ -205,4 +205,5 @@ export function attemptView(a: AttemptRow, opts: { reveal: boolean; marker?: boo
   };
 }
 
-export const markerOk = (u: User) => canSeeAll(u);
+/** Marking tests is for training staff only. */
+export const markerOk = (u: User) => u.role === 'staff';

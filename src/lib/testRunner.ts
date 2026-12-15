@@ -463,7 +463,7 @@ export function mountQuiz(root: HTMLElement, lesson: number, block: string, draf
         st.canStart
           ? `<button type="button" class="btn btn-primary btn-small" data-start>${st.history.length ? 'Start a new attempt' : 'Start the test'}</button>`
           : st.allowed && st.used >= st.allowed
-            ? `<span class="small muted">${last && last.passed ? 'You have passed this test.' : 'You have used all your attempts. Contact your mentor if you need another.'}</span>`
+            ? `<span class="small muted">${last && last.passed ? 'You have passed this test.' : 'You have used all your attempts. Contact training staff if you need another.'}</span>`
             : ''
       }<span class="small muted" data-msg></span></div>`;
     root.querySelector('[data-start]')?.addEventListener('click', async () => {
@@ -596,7 +596,7 @@ export function mountQuiz(root: HTMLElement, lesson: number, block: string, draf
     const p = pct(a.score, a.total);
     const summary =
       a.status === 'submitted'
-        ? `<div class="tq-result wait"><b>Handed in.</b> A mentor will mark the written answers. You'll get a notification when your result is ready.</div>`
+        ? `<div class="tq-result wait"><b>Handed in.</b> Training staff will mark the written answers. You'll get a notification when your result is ready.</div>`
         : `<div class="tq-result ${a.mode === 'practice' ? '' : passed ? 'ok' : 'no'}"><span class="tq-big">${p}%</span><span>${fmtPts(a.score ?? 0)} of ${fmtPts(a.total)} points${
             a.mode === 'test' && st.pass ? ` · ${passed ? 'Passed' : `Not passed (pass mark ${st.pass}%)`}` : ''
           }</span></div>`;

@@ -21,7 +21,7 @@ const nav = [
 const home = url('');
 ---
 
-<header class="site-header" data-auth={known ? (user ? 'in' : 'out') : 'unknown'} data-staff={user?.role === 'staff' ? '1' : undefined} data-marker={user && user.role !== 'student' ? '1' : undefined}>
+<header class="site-header" data-auth={known ? (user ? 'in' : 'out') : 'unknown'} data-staff={user?.role === 'staff' ? '1' : undefined} data-marker={user?.role === 'staff' ? '1' : undefined}>
   <div class="wrap bar">
     <a class="home" href={home} aria-label="Echo Sierra, home"><Logo /></a>
 
@@ -133,7 +133,7 @@ const home = url('');
         header.querySelector('[data-me-name]')!.textContent = u.name;
         header.querySelector('[data-me-sub]')!.textContent = `${u.cid} · ${role}${u.role === 'student' && u.trainings?.length ? ` · ${u.trainings.join(', ')}` : ''}`;
         if (u.role === 'staff') header.dataset.staff = '1';
-        if (u.role !== 'student') header.dataset.marker = '1';
+        if (u.role === 'staff') header.dataset.marker = '1';
         header.dataset.auth = 'in';
       })
       .catch(() => (header.dataset.auth = 'out'));

@@ -19,7 +19,7 @@ export const QTYPE_LABEL: Record<QType, string> = {
   cloze: 'Fill in the gaps',
   gapwords: 'Drag words into text',
   dragimage: 'Drag onto image',
-  essay: 'Essay (marked by a mentor)',
+  essay: 'Essay (marked by training staff)',
   info: 'Information only',
 };
 
