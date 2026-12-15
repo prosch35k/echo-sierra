@@ -39,6 +39,25 @@ const home = url('');
         <svg class="t-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" /></svg>
         <svg class="t-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" /></svg>
       </button>
+      <details class="me manage marker-only">
+        <summary aria-label="Staff tools" title="Staff tools">
+          <span class="mg">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4.5" width="14" height="16" rx="2" /><path d="M9 4.5V3.5h6v1M9 11l2 2 4-4M9 16.5h6" /></svg>
+            <span class="mg-t">Manage</span>
+            <svg class="mg-c" viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" /></svg>
+          </span>
+        </summary>
+        <div class="me-menu">
+          <p class="mg-h">Students</p>
+          <a href="/admin/marking/">Marking</a>
+          <a href="/admin/access/" class="staff-only">Access</a>
+          <p class="mg-h staff-only">Courses</p>
+          <a href="/admin/courses/" class="staff-only">Edit courses</a>
+          <a href="/admin/trainings/" class="staff-only">Training categories</a>
+          <p class="mg-h staff-only">Team</p>
+          <a href="/admin/todo/" class="staff-only">Staff to-do</a>
+        </div>
+      </details>
       <details class="me bell">
         <summary aria-label="Notifications" title="Notifications">
           <span class="ico">
@@ -64,11 +83,6 @@ const home = url('');
           </div>
           <a href="/account/">Personal details</a>
           <a href="/learn/">My courses</a>
-          <a href="/admin/marking/" class="marker-only">Marking</a>
-          <a href="/admin/todo/" class="staff-only">Staff to-do</a>
-          <a href="/admin/courses/" class="staff-only">Edit courses</a>
-          <a href="/admin/trainings/" class="staff-only">Training categories</a>
-          <a href="/admin/access/" class="staff-only">Access</a>
           <form method="post" action="/auth/logout"><button type="submit">Log out</button></form>
         </div>
       </details>
@@ -173,6 +187,11 @@ const home = url('');
     }
   });
 
+  // Show which page you're on in the menus.
+  document.querySelectorAll<HTMLAnchorElement>('.me-menu a').forEach((a) => {
+    if (a.pathname !== '/' && location.pathname.startsWith(a.pathname)) a.setAttribute('aria-current', 'page');
+  });
+
   // Close the account menu when clicking elsewhere.
   document.addEventListener('click', (e) => {
     document.querySelectorAll<HTMLDetailsElement>('details.me[open]').forEach((d) => {
@@ -272,6 +291,11 @@ const home = url('');
   .ico svg {
     width: 22px;
     height: 22px;
+  }
+  .manage summary:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+    border-radius: 4px;
   }
   .me summary:hover .ico,
   .me[open] .ico {
@@ -379,10 +403,69 @@ const home = url('');
     background: var(--paper);
     color: var(--magenta);
   }
+  .me-menu a[aria-current='page'] {
+    color: var(--magenta-ink);
+    background: var(--paper);
+    font-weight: 600;
+  }
   .me-menu form {
     border-top: 1px solid var(--rule);
     margin-top: 0.3rem;
     padding-top: 0.3rem;
+  }
+  /* Staff tools menu */
+  .manage summary {
+    list-style: none;
+  }
+  .mg {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    height: 2.2rem;
+    padding: 0 0.55rem;
+    margin-right: 0.4rem;
+    border-radius: 4px;
+    font: 600 0.92rem var(--font-display);
+    color: var(--ink);
+    transition: color 0.15s, background 0.15s;
+  }
+  .manage summary:hover .mg,
+  .manage[open] .mg {
+    color: var(--magenta);
+    background: var(--hover);
+  }
+  .mg-c {
+    transition: transform 0.2s var(--ease-out);
+  }
+  .manage[open] .mg-c {
+    transform: rotate(180deg);
+  }
+  .manage .me-menu {
+    min-width: 13rem;
+  }
+  .manage .me-menu a {
+    padding-block: 0.42rem;
+  }
+  .mg-h {
+    margin: 0;
+    padding: 0.55rem 0.7rem 0.2rem;
+    font: 600 0.72rem var(--font-body);
+    color: var(--ink-3);
+  }
+  .mg-h:not(:first-child) {
+    margin-top: 0.3rem;
+    border-top: 1px solid var(--rule);
+    padding-top: 0.65rem;
+  }
+  @media (max-width: 720px) {
+    .mg-t,
+    .mg-c {
+      display: none;
+    }
+    .mg {
+      padding: 0 0.4rem;
+      margin-right: 0;
+    }
   }
   .staff-only {
     display: none !important;
@@ -519,6 +602,14 @@ const home = url('');
     }
     .actions {
       gap: 0.6rem;
+    }
+  }
+  @media (max-width: 400px) {
+    .actions {
+      gap: 0.25rem;
+    }
+    .ico {
+      width: 2rem;
     }
   }
 </style>

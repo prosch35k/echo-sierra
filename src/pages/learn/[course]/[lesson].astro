@@ -60,7 +60,14 @@ const firstNeeded = locked.length ? all.find((l) => l.title === locked[0]) : nul
         <a href="/learn/">My courses</a> / <a href={`/learn/${course.slug}/`}>{course.title}</a>
         {trail.map((t) => ` / ${t}`)}
       </p>
-      <h1>{title}</h1>
+      <div class="titlerow">
+        <h1>{title}</h1>
+        {u.role === 'staff' && !draft && (
+          <a class="btn btn-quiet btn-small editbtn" href={`/admin/lessons/${lesson.id}/`}>
+            <Fragment set:html={ICONS.pencil(16)} />Edit lesson
+          </a>
+        )}
+      </div>
       {i >= 0 && <p class="data small muted pos">Lesson {i + 1} of {all.length}</p>}
     </header>
     {
@@ -241,6 +248,18 @@ const firstNeeded = locked.length ? all.find((l) => l.title === locked[0]) : nul
 <style>
   .pos {
     margin-top: 0.8rem;
+  }
+  .titlerow {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.6rem 1.2rem;
+    flex-wrap: wrap;
+  }
+  .editbtn {
+    flex: none;
+    gap: 0.4rem;
+    margin-top: 0.35rem;
   }
   .testdone {
     margin: 0;

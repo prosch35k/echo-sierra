@@ -7,6 +7,7 @@ export const ICONS = {
   arrowRight: (s?: number) => svg('<path d="M5 12h14M13 6l6 6-6 6"/>', s),
   up: (s?: number) => svg('<path d="m6 15 6-6 6 6"/>', s),
   down: (s?: number) => svg('<path d="m6 9 6 6 6-6"/>', s),
+  pencil: (s?: number) => svg('<path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="m14 8 3 3"/>', s),
   chevron: (s?: number) => svg('<path d="m9 6 6 6-6 6"/>', s),
   close: (s?: number) => svg('<path d="M7 7l10 10M17 7 7 17"/>', s),
   info: (s?: number) => svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>', s),
