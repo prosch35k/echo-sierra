@@ -51,6 +51,9 @@ const hidden = (action: string, extra: Record<string, string | number> = {}) =>
       ) : (
         <li class:list={[`as as${depth}`, it.hidden && 'is-hidden']} data-kind="section" data-id={it.id}>
           <div class="ash">
+            <button type="button" class="fold" data-fold={it.id} aria-expanded="true" aria-label={`Fold ${it.title}`} title="Fold or unfold">
+              <Fragment set:html={ICONS.chevron(depth === 0 ? 18 : 16)} />
+            </button>
             <span class="ren">
               <button class="stt" type="button" data-rename={it.id} title="Click to rename">{it.title}</button>
             </span>
@@ -86,12 +89,14 @@ const hidden = (action: string, extra: Record<string, string | number> = {}) =>
 
 <style>
   /* Hidden from students and mentors: faded, with a tag; a hidden section fades everything inside it */
-  .is-hidden > .ash,
+  .is-hidden > .ash .ren,
+  .is-hidden > .ash .cnt,
   .is-hidden > .lt,
   .is-hidden > .edited,
   .as.is-hidden .al > .lt,
   .as.is-hidden .al > .edited,
-  .as.is-hidden .as > .ash {
+  .as.is-hidden .as > .ash .ren,
+  .as.is-hidden .as > .ash .cnt {
     opacity: 0.5;
   }
   .is-hidden > .ash .stt::after,
@@ -332,6 +337,112 @@ const hidden = (action: string, extra: Record<string, string | number> = {}) =>
   .dot:focus-visible {
     outline: 2px solid var(--ink);
     outline-offset: 2px;
+  }
+  /* Laid out like the course page students see: sections as boxes, subsections as boxes inside them */
+  .d0 {
+    display: grid;
+    gap: 1rem;
+  }
+  .d0 > .as,
+  .d0 > .al {
+    margin: 0;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+  }
+  .d0 > .al {
+    padding: 0.7rem 0.9rem 0.7rem 1.2rem;
+  }
+  .d1 > .as,
+  .d2 > .as {
+    margin: 0.75rem 0;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 5px;
+  }
+  .d1 > .as:last-child,
+  .d2 > .as:last-child {
+    margin-bottom: 0;
+  }
+  .ash,
+  .as1 > .ash {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    padding: 1rem 0.9rem 0.6rem 0.7rem;
+  }
+  .as1 > .ash,
+  .as2 > .ash {
+    padding: 0.7rem 0.7rem 0.45rem 0.5rem;
+  }
+  .as0 > .ash .stt {
+    font-size: clamp(1.4rem, 1.2rem + 0.9vw, 1.85rem);
+    font-weight: 650;
+    letter-spacing: -0.02em;
+  }
+  .as1 > .ash .stt,
+  .as2 > .ash .stt {
+    font-size: var(--step-1);
+    font-weight: 600;
+  }
+  .d1,
+  .d2 {
+    margin-left: 0;
+    padding: 0 1rem 1rem;
+    border-left: 0;
+    min-height: 0;
+  }
+  .d2 {
+    padding: 0 0.9rem 0.6rem;
+  }
+  .ao:not(:has(> li))::after {
+    padding: 0.2rem 0.6rem 0.4rem;
+  }
+  .al {
+    background: transparent;
+    padding: 0.55rem 0.3rem 0.55rem 0.6rem;
+  }
+  .ao > .al:last-child {
+    border-bottom: 0;
+  }
+  .lt b {
+    font-family: var(--font-display);
+    font-weight: 600;
+  }
+  .fold {
+    flex: none;
+    display: inline-grid;
+    place-items: center;
+    width: 1.7rem;
+    height: 1.7rem;
+    padding: 0;
+    border: 0;
+    border-radius: 3px;
+    background: none;
+    color: var(--ink-3);
+    cursor: pointer;
+  }
+  .fold :global(.ic) {
+    transform: rotate(90deg);
+    transition: transform 0.2s var(--ease-out);
+  }
+  .fold:hover {
+    color: var(--magenta);
+    background: var(--hover);
+  }
+  .as.folded > .fold-hide,
+  .as.folded > .ao {
+    display: none;
+  }
+  .as.folded > .ash .fold :global(.ic) {
+    transform: rotate(0deg);
+  }
+  .as.folded > .ash {
+    padding-bottom: 1rem;
+  }
+  .as1.folded > .ash,
+  .as2.folded > .ash {
+    padding-bottom: 0.7rem;
   }
   @media (max-width: 760px) {
     .al {

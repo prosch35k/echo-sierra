@@ -559,6 +559,25 @@ const today = new Date().toISOString().slice(0, 10);
       if (b) { b.scrollIntoView({ block: 'center' }); rename(b); }
       history.replaceState(null, '', location.pathname + location.search.replace(/[?&]rename=\d+/, ''));
     }
+    // Folding sections, as on the course page; remembered while the tab is open.
+    const FOLD = 'es-fold-' + courseId;
+    const folded = new Set<string>(JSON.parse((() => { try { return sessionStorage.getItem(FOLD) || '[]'; } catch { return '[]'; } })()));
+    const applyFold = (b: HTMLButtonElement) => {
+      const li = b.closest('li')!;
+      const f = folded.has(b.dataset.fold!);
+      li.classList.toggle('folded', f);
+      b.setAttribute('aria-expanded', String(!f));
+    };
+    root.querySelectorAll<HTMLButtonElement>('button[data-fold]').forEach(applyFold);
+    root.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-fold]');
+      if (!b) return;
+      if (folded.has(b.dataset.fold!)) folded.delete(b.dataset.fold!);
+      else folded.add(b.dataset.fold!);
+      try { sessionStorage.setItem(FOLD, JSON.stringify([...folded])); } catch {}
+      applyFold(b);
+    });
+
     // The eye: hide or show a lesson or section for students and mentors.
     root.addEventListener('click', async (e) => {
       const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-hide]');
