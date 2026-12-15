@@ -6,6 +6,7 @@ import { allCourses, slugify, outline, type Course, type OutlineItem } from '../
 import AdminOutline from '../../components/AdminOutline.astro';
 import { trainings } from '../../server/trainings';
 import { ICONS } from '../../lib/icons';
+import { cleanBlocks } from '../../server/blocks';
 export const prerender = false;
 
 const u = Astro.locals.user;
@@ -79,6 +80,31 @@ if (Astro.request.method === 'POST') {
         await db().prepare('UPDATE course_amendments SET made_on = ?, text = ?, updated_at = ? WHERE id = ? AND course_id = ?').bind(madeOn, text, now(), Number(f.get('aid')), id).run();
       return Astro.redirect(`/admin/courses/?c=${id}#amend`);
     }
+  } else if (action === 'publish-all') {
+    // Publish every lesson in the course that is a draft or has unpublished changes, each kept as a version.
+    const d = db();
+    const { results: todo } = await d
+      .prepare('SELECT id, title, blocks FROM lessons WHERE course_id = ? AND (published_blocks IS NULL OR published_blocks != blocks OR published_title IS NOT title)')
+      .bind(id)
+      .all<{ id: number; title: string; blocks: string }>();
+    const t = now();
+    let batch: D1PreparedStatement[] = [];
+    let bytes = 0;
+    for (const l of todo) {
+      const blocks = JSON.stringify(cleanBlocks(JSON.parse(l.blocks)));
+      batch.push(
+        d.prepare('UPDATE lessons SET published_title = title, published_blocks = ?, published_at = ? WHERE id = ?').bind(blocks, t, l.id),
+        d.prepare('INSERT INTO revisions (lesson_id, title, blocks, cid, created_at) VALUES (?, ?, ?, ?, ?)').bind(l.id, l.title, blocks, u.cid, t),
+      );
+      bytes += blocks.length * 2;
+      if (batch.length >= 40 || bytes > 1_000_000) {
+        await d.batch(batch);
+        batch = [];
+        bytes = 0;
+      }
+    }
+    if (batch.length) await d.batch(batch);
+    return Astro.redirect(`/admin/courses/?c=${id}&published=${todo.length}`);
   } else if (action === 'delete-amendment') {
     await db().prepare('DELETE FROM course_amendments WHERE id = ? AND course_id = ?').bind(Number(f.get('aid')), id).run();
     return Astro.redirect(`/admin/courses/?c=${id}#amend`);
@@ -204,6 +230,9 @@ const courses = await allCourses();
 const course: Course | undefined = courses.find((c) => c.id === sel);
 const ol = course ? await outline(course.id, u.cid, true) : null;
 const lessons = ol?.lessons ?? [];
+const drafts = lessons.filter((l) => l.state === 'draft').length;
+const changed = lessons.filter((l) => l.state === 'changed').length;
+const unpublished = drafts + changed;
 const { results: amendments } = course
   ? await db()
       .prepare(
@@ -283,6 +312,11 @@ const today = new Date().toISOString().slice(0, 10);
       <div class="main">
         {err && <p class="notice error" role="alert">{err}</p>}
         {Astro.url.searchParams.has('saved') && <p class="notice ok" role="status">Course saved.</p>}
+        {Astro.url.searchParams.has('published') && (
+          <p class="notice ok" role="status">
+            {Number(Astro.url.searchParams.get('published')) === 1 ? 'Published 1 lesson.' : `Published ${Number(Astro.url.searchParams.get('published'))} lessons.`} Students can see them now.
+          </p>
+        )}
         {
           !course ? (
             <div class="empty"><p>Pick a course on the left, or create a new one.</p></div>
@@ -311,6 +345,20 @@ const today = new Date().toISOString().slice(0, 10);
 
               <div class="lhead">
                 <h2 class="h">Contents</h2>
+                {unpublished > 0 && (
+                  <form
+                    method="post"
+                    class="puball"
+                    data-once
+                    onsubmit={`return confirm('Publish ${unpublished} ${unpublished === 1 ? 'lesson' : 'lessons'} in this course? ${drafts ? `${drafts} ${drafts === 1 ? 'is a draft that students haven’t seen' : 'are drafts that students haven’t seen'}` : ''}${drafts && changed ? ' and ' : ''}${changed ? `${changed} ${changed === 1 ? 'has' : 'have'} unpublished changes` : ''}.')`}
+                  >
+                    <input type="hidden" name="action" value="publish-all" />
+                    <input type="hidden" name="id" value={course.id} />
+                    <button class="btn btn-quiet btn-small" type="submit" title="Publish every draft and every unpublished change in this course">
+                      Publish all ({unpublished})
+                    </button>
+                  </form>
+                )}
                 <details class="addc addtop">
                   <summary class="btn btn-primary btn-small">+ Add</summary>
                   <div class="cmenu" role="menu">
@@ -400,8 +448,9 @@ const today = new Date().toISOString().slice(0, 10);
 
 <script>
   // Amendment record: one click is enough; the button locks while the entry is sent.
-  document.querySelectorAll<HTMLFormElement>('.amend form').forEach((f) =>
+  document.querySelectorAll<HTMLFormElement>('.amend form, form[data-once]').forEach((f) =>
     f.addEventListener('submit', (e) => {
+      if (e.defaultPrevented) return; // e.g. "Cancel" in a confirm box
       if (f.dataset.sending) return e.preventDefault();
       f.dataset.sending = '1';
       const b = f.querySelector<HTMLButtonElement>('button[type="submit"]');
@@ -848,6 +897,9 @@ const today = new Date().toISOString().slice(0, 10);
     align-items: end;
     margin-top: 0.4rem;
   }
+  .puball {
+    margin-left: auto;
+  }
   .lhead .h {
     margin: 0;
   }
@@ -914,7 +966,7 @@ const today = new Date().toISOString().slice(0, 10);
   .am-form button {
     justify-self: start;
   }
-  .amend :global(button.sending) {
+  :global(button.sending) {
     opacity: 0.6;
     cursor: progress;
     pointer-events: none;
