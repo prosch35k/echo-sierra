@@ -60,11 +60,12 @@ export async function exportData(cid: number) {
       note: r.note,
     })),
     competency: await Promise.all(
-      (await all('SELECT id, training, created_at FROM comp_students WHERE cid = ?')).map(async (r: any) => {
+      (await all(`SELECT s.id, s.training, s.created_at, coalesce(nullif(m.name, ''), 'CID ' || s.added_by) AS mentor FROM comp_students s LEFT JOIN users m ON m.cid = s.added_by WHERE s.cid = ?`)).map(async (r: any) => {
         const items = parse(((await d.prepare('SELECT items FROM comp_lists WHERE training = ?').bind(r.training).first<{ items: string }>())?.items) ?? '[]') as { id: string; text: string }[];
         const ticks = (await d.prepare('SELECT item, at FROM comp_checks WHERE student_id = ?').bind(r.id).all<{ item: string; at: number }>()).results;
         return {
           training: r.training,
+          mentor: r.mentor,
           added_at: iso(r.created_at),
           shown: ticks.map((t) => ({ item: items.find((i) => i.id === t.item)?.text ?? t.item, ticked_at: iso(t.at) })),
           still_to_show: items.filter((i) => !ticks.some((t) => t.item === i.id)).map((i) => i.text),
@@ -113,7 +114,9 @@ export async function deletePerson(cid: number) {
     d.prepare('UPDATE staff_todos SET assignee = NULL WHERE assignee = ?').bind(cid),
     d.prepare('UPDATE staff_todos SET done_by = 0 WHERE done_by = ?').bind(cid),
     d.prepare('UPDATE staff_todos SET created_by = 0 WHERE created_by = ?').bind(cid),
-    d.prepare('UPDATE comp_students SET added_by = 0 WHERE added_by = ?').bind(cid),
+    // A mentor's competency list is theirs alone, so it goes with them
+    d.prepare('DELETE FROM comp_checks WHERE student_id IN (SELECT id FROM comp_students WHERE added_by = ?)').bind(cid),
+    d.prepare('DELETE FROM comp_students WHERE added_by = ?').bind(cid),
     d.prepare('UPDATE comp_checks SET by_cid = 0 WHERE by_cid = ?').bind(cid),
     d.prepare('UPDATE comp_lists SET updated_by = NULL WHERE updated_by = ?').bind(cid),
     d.prepare('DELETE FROM users WHERE cid = ?').bind(cid),

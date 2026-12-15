@@ -270,6 +270,32 @@ const MIGRATIONS: string[] = [
     PRIMARY KEY (student_id, item)
   )
   `,
+  // 16: competency lists belong to the mentor who added the student, so two mentors can follow the same student
+  `
+  CREATE TABLE comp_students_new (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    cid INTEGER NOT NULL,
+    training TEXT NOT NULL,
+    added_by INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    UNIQUE (added_by, cid, training)
+  );
+  INSERT INTO comp_students_new (id, cid, training, added_by, created_at, updated_at) SELECT id, cid, training, added_by, created_at, updated_at FROM comp_students;
+  CREATE TABLE comp_checks_new (
+    student_id INTEGER NOT NULL,
+    item TEXT NOT NULL,
+    by_cid INTEGER NOT NULL,
+    at INTEGER NOT NULL,
+    PRIMARY KEY (student_id, item)
+  );
+  INSERT INTO comp_checks_new SELECT student_id, item, by_cid, at FROM comp_checks;
+  DROP TABLE comp_checks;
+  DROP TABLE comp_students;
+  ALTER TABLE comp_students_new RENAME TO comp_students;
+  ALTER TABLE comp_checks_new RENAME TO comp_checks;
+  CREATE INDEX comp_students_mentor ON comp_students (added_by)
+  `,
 ];
 
 let ready: Promise<void> | null = null;

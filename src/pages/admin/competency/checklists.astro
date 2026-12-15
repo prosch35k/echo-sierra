@@ -14,7 +14,7 @@ if (u.role !== 'staff') return new Response('Only training staff can edit the ch
     <header class="page-head wrap narrow">
       <p class="small"><a href="/admin/competency/">← Student competency</a></p>
       <h1>Competency checklists</h1>
-      <p class="lede muted">What a student must show before they are ready, for each training. Mentors tick these off on the Student competency page. Put items in groups, and drag to reorder.</p>
+      <p class="lede muted">What a student must show before they are ready, for each training. Every mentor uses the same checklist for a training, and ticks it off for their own students on the Student competency page. Put items in groups, and drag to reorder.</p>
     </header>
     <section class="section wrap narrow">
       <div class="ck-pick">
@@ -39,7 +39,7 @@ if (u.role !== 'staff') return new Response('Only training staff can edit the ch
   import Sortable from 'sortablejs';
   import { ICONS } from '../../../lib/icons';
   type Item = { id: string; group: string; text: string };
-  type Data = { trainings: { code: string; kind: string; items: number }[]; lists: Record<string, Item[]>; students: { training: string }[] };
+  type Data = { trainings: { code: string; kind: string; items: number; students: number }[]; lists: Record<string, Item[]> };
   const $ = (id: string) => document.getElementById(id)!;
   const esc = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
   let data: Data;
@@ -86,9 +86,9 @@ if (u.role !== 'staff') return new Response('Only training staff can edit the ch
     }
     if (!groups.length) groups.push(['', [{ id: newId(), group: '', text: '' }]]);
     groupsEl.innerHTML = groups.map(([g, list]) => groupBlock(g, list)).join('');
-    const n = data.students.filter((s) => s.training === code).length;
     const t = data.trainings.find((x) => x.code === code);
-    $('ck-info').textContent = `${t?.kind === 'rating' ? 'Rating' : 'Endorsement'} · ${items.length} item${items.length === 1 ? '' : 's'} · ${n} student${n === 1 ? '' : 's'} on the list`;
+    const n = t?.students ?? 0;
+    $('ck-info').textContent = `${t?.kind === 'rating' ? 'Rating' : 'Endorsement'} · ${items.length} item${items.length === 1 ? '' : 's'} · followed for ${n} student${n === 1 ? '' : 's'}`;
     mark(false);
     say('');
     wire();
@@ -154,7 +154,7 @@ if (u.role !== 'staff') return new Response('Only training staff can edit the ch
     const items = collect();
     const before = new Set((data.lists[code] ?? []).map((i) => i.id));
     const gone = [...before].filter((id) => !items.some((i) => i.id === id)).length;
-    const n = data.students.filter((s) => s.training === code).length;
+    const n = data.trainings.find((x) => x.code === code)?.students ?? 0;
     if (gone && n && !confirm(`You removed ${gone} item${gone === 1 ? '' : 's'}. Ticks for ${gone === 1 ? 'it' : 'them'} will be removed from ${n} student${n === 1 ? '' : 's'}. Save anyway?`)) return;
     ($('ck-save') as HTMLButtonElement).disabled = true;
     try {

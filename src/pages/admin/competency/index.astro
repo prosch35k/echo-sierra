@@ -13,7 +13,7 @@ if (u.role === 'student') return new Response('Only mentors and training staff c
   <div class="app">
     <header class="page-head wrap narrow">
       <h1>Student competency</h1>
-      <p class="lede muted">Follow your students through what they must show for their rating or endorsement. Tick items off as they show them; once every item is ticked, the student is ready. All mentors see the same list.</p>
+      <p class="lede muted">Follow your students through what they must show for their rating or endorsement. Tick items off as they show them; once every item is ticked, the student is ready. Your list is your own: other mentors can’t see the students you add.</p>
     </header>
     <section class="section wrap narrow cp">
       <form class="cp-add" id="cp-add" autocomplete="off">
@@ -104,7 +104,7 @@ if (u.role === 'student') return new Response('Only mentors and training staff c
             ([g, list]) => `${g ? `<h3 class="cp-g">${esc(g)}</h3>` : ''}<ul class="cp-items">${list
               .map((i) => {
                 const c = s.checks[i.id];
-                return `<li class="cp-i${c ? ' on' : ''}"><label><input type="checkbox" data-check="${esc(i.id)}" ${c ? 'checked' : ''}><span class="cp-box" aria-hidden="true">${ICONS.check(14)}</span><span class="cp-t">${esc(i.text)}${c ? `<small>${esc(c.by)}, ${day(c.at)}</small>` : ''}</span></label></li>`;
+                return `<li class="cp-i${c ? ' on' : ''}"><label><input type="checkbox" data-check="${esc(i.id)}" ${c ? 'checked' : ''}><span class="cp-box" aria-hidden="true">${ICONS.check(14)}</span><span class="cp-t">${esc(i.text)}${c ? `<small>Shown ${day(c.at)}</small>` : ''}</span></label></li>`;
               })
               .join('')}</ul>`,
           )
@@ -123,7 +123,7 @@ if (u.role === 'student') return new Response('Only mentors and training staff c
           }</span>
         </summary>
         <div class="cp-body">${body}
-          <p class="cp-foot small muted">Added by ${esc(s.added_name)}, ${day(s.created_at)} · <button type="button" class="linkish small danger" data-remove>Remove from the list</button></p>
+          <p class="cp-foot small muted">Added ${day(s.created_at)} · <button type="button" class="linkish small danger" data-remove>Remove from my list</button></p>
         </div>
       </details>
     </li>`;
@@ -153,7 +153,7 @@ if (u.role === 'student') return new Response('Only mentors and training staff c
     $('cp-list').innerHTML = shown.map(card).join('');
     const empty = $('cp-empty');
     empty.hidden = shown.length > 0;
-    empty.textContent = data.students.length ? 'No students match.' : 'No students yet. Add the first one above.';
+    empty.textContent = data.students.length ? 'No students match.' : 'You haven’t added any students yet. Add the first one above.';
   };
 
   // Adding: a name from the list or a plain CID
@@ -196,7 +196,7 @@ if (u.role === 'student') return new Response('Only mentors and training staff c
     if (!b) return;
     const li = b.closest<HTMLElement>('.cp-s')!;
     const s = data.students.find((x) => x.id === Number(li.dataset.id));
-    if (s && confirm(`Remove ${s.name || `CID ${s.cid}`} (${s.training}) from the list? Their ticks are removed too.`)) act({ action: 'remove', id: s.id });
+    if (s && confirm(`Remove ${s.name || `CID ${s.cid}`} (${s.training}) from your list? Their ticks are removed too.`)) act({ action: 'remove', id: s.id });
   });
   $('cp-list').addEventListener('toggle', (e) => {
     const d = e.target as HTMLDetailsElement;
@@ -221,7 +221,7 @@ if (u.role === 'student') return new Response('Only mentors and training staff c
     }),
   );
 
-  // Other mentors' ticks show up within a few seconds
+  // Changes from your other tabs and checklist edits by staff show up within a few seconds
   const refresh = async () => {
     if (busy || document.activeElement?.closest('#cp-add')) return;
     try {
