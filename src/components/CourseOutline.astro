@@ -48,7 +48,7 @@ const visible = items.filter((i) => i.kind === 'lesson' || i.lessons > 0);
           <details open>
             <summary class={`sh h${depth}`}>
               <span class="st"><Fragment set:html={ICONS.chevron(depth === 0 ? 18 : 16)} />{i.title}{!!i.hidden && !i.hiddenByParent && <span class="hidtag">Hidden</span>}{staffView && !!i.needs?.length && !i.locked?.length && <span class="hidtag" title={`Students must complete first: ${i.needs.join(', ')}`}>Locked until {i.needs.join(', ')}</span>}{i.done === i.lessons && <Fragment set:html={ICONS.check(depth === 0 ? 20 : 18)} />}</span>
-              <span class="data small muted">{i.done} / {i.lessons}</span>
+              <span class="data small muted" style="white-space: nowrap">{i.done} / {i.lessons}</span>
             </summary>
             {!!i.locked?.length && !i.lockedByParent && (
               <p class="sec-lock"><Fragment set:html={ICONS.lock(15)} /> Opens when you've completed {i.locked.join(', ')}.</p>
@@ -92,15 +92,16 @@ const visible = items.filter((i) => i.kind === 'lesson' || i.lessons > 0);
   .d0 > .sec {
     background: var(--surface);
     border: 1px solid var(--rule);
-    border-radius: 6px;
+    border-radius: 16px;
+    box-shadow: var(--shadow-soft);
     overflow: hidden;
   }
   .d1 > .sec,
   .d2 > .sec {
-    margin: 0.75rem 0;
-    background: var(--surface);
+    margin: 0.6rem 0;
+    background: var(--surface-2);
     border: 1px solid var(--rule);
-    border-radius: 5px;
+    border-radius: 12px;
     overflow: hidden;
   }
   .d1 > .sec:last-child,
@@ -147,13 +148,13 @@ const visible = items.filter((i) => i.kind === 'lesson' || i.lessons > 0);
     align-items: center;
     gap: 0.5rem;
     font-family: var(--font-display);
-    font-weight: 650;
-    letter-spacing: -0.015em;
+    font-weight: 600;
+    letter-spacing: -0.01em;
     line-height: 1.2;
   }
   .h0 .st {
-    font-size: clamp(1.4rem, 1.2rem + 0.9vw, 1.85rem);
-    letter-spacing: -0.02em;
+    font-size: clamp(1.3rem, 1.15rem + 0.7vw, 1.6rem);
+    letter-spacing: -0.01em;
   }
   .h1 .st,
   .h2 .st {
@@ -175,30 +176,30 @@ const visible = items.filter((i) => i.kind === 'lesson' || i.lessons > 0);
     flex: none;
     color: var(--ok-ink);
   }
+  /* Lessons: rounded rows with a little air between them */
   .ls {
     display: grid;
     grid-template-columns: 1fr auto;
     gap: 1rem;
     align-items: center;
-    padding: 0.7rem 0.6rem;
-    border-bottom: 1px solid var(--rule);
+    padding: 0.7rem 0.85rem;
+    margin: 0.2rem 0;
+    border-radius: 10px;
+    transition: background-color 0.2s var(--ease-out);
   }
-  .ol > .ls:last-child {
-    border-bottom: 0;
+  .ls:not(.done, .pending, .failed, .locked):hover {
+    background: var(--hover);
   }
   /* Lessons outside any section sit in their own box too */
   .d0 > .ls {
     background: var(--surface);
     border: 1px solid var(--rule);
-    border-radius: 6px;
+    border-radius: 16px;
     padding: 0.85rem 1.2rem;
-  }
-  .d0 > .ls:last-child {
-    border-bottom: 1px solid var(--rule);
   }
   .ls a {
     font-family: var(--font-display);
-    font-weight: 600;
+    font-weight: 500;
     text-decoration: none;
   }
   .ls a:hover {
@@ -217,8 +218,6 @@ const visible = items.filter((i) => i.kind === 'lesson' || i.lessons > 0);
   /* Done: the lesson's line, and a whole (sub)section once every lesson in it is done */
   .ls.done {
     background: var(--ok-bg);
-    border-bottom-color: var(--ok-line);
-    border-radius: 3px;
   }
   .d0 > .sec.alldone,
   .d1 > .sec.alldone,
@@ -229,13 +228,9 @@ const visible = items.filter((i) => i.kind === 'lesson' || i.lessons > 0);
   /* Tests: handed in and waiting for a mentor (yellow), or not passed (red) */
   .ls.pending {
     background: var(--warn-bg);
-    border-bottom-color: var(--warn-line);
-    border-radius: 3px;
   }
   .ls.failed {
     background: var(--bad-bg);
-    border-bottom-color: var(--bad-line);
-    border-radius: 3px;
   }
   .st-tag {
     font-family: var(--font-body);
@@ -269,7 +264,7 @@ const visible = items.filter((i) => i.kind === 'lesson' || i.lessons > 0);
     margin: 0 1.2rem 0.4rem;
     padding: 0.5rem 0.7rem;
     background: var(--paper);
-    border-radius: 4px;
+    border-radius: 8px;
     font-size: var(--step--1);
     color: var(--ink-2);
   }

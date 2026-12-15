@@ -97,7 +97,7 @@ Backups: Cloudflare D1 Time Travel restores the database to any point in the las
 - **Login**: VATSIM Connect (OAuth 2) in `src/server/vatsim.ts`; sessions in an HttpOnly cookie, `src/server/auth.ts`.
 - **Lessons**: rich text is Tiptap JSON, cleaned on save (`src/lib/richtext.ts`) and rendered on the server (`src/server/blocks.ts`). Raw HTML is never run.
 - **Questions and tests**: question types and marking in `src/lib/quiz.ts`; attempts, timer and marking on the server in `src/server/tests.ts`; the test page in `src/lib/testRunner.ts`; the editor in `src/lib/quizEditor.ts`.
-- **Look**: colours are CSS variables in `src/styles/global.css`, with a dark set used when the device or the header switch asks for it. Fonts are self-hosted Familjen Grotesk and Inter.
+- **Look**: colours are CSS variables in `src/styles/global.css`, with a dark set used when the device or the header switch asks for it. Fonts are self-hosted Poppins (never JetBrains Mono). Corners are rounded (8 px fields and rows, 12 to 16 px boxes) and the accent is a soft magenta.
 - **Simulator**: to update `public/sim/`, run `npm run build` in `echo-sierra-sim` and copy its `dist/` over. Scenario ids for exercises are in `SCENARIOS`, `src/server/blocks.ts`.
 
 The approach chart on the home page (ESZZ) and the Norrvik airspace are fictional.

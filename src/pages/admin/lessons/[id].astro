@@ -730,7 +730,7 @@ const state = {
   .title-in {
     width: 100%;
     font: 600 var(--step-3) / 1.05 var(--font-display);
-    letter-spacing: -0.03em;
+    letter-spacing: -0.015em;
     color: var(--ink);
     background: transparent;
     border: 0;
@@ -785,18 +785,18 @@ const state = {
     font-size: 0.85em;
     background: var(--paper-2);
     padding: 0 0.25em;
-    border-radius: 2px;
+    border-radius: 4px;
   }
 
   /* Blocks */
   :global(.blk) {
     background: var(--surface);
     border: 1px solid var(--rule);
-    border-radius: 4px;
+    border-radius: 8px;
   }
   :global(.blk:focus-within) {
     border-color: var(--rule-strong);
-    box-shadow: 0 8px 24px -16px rgb(12 33 52 / 0.35);
+    box-shadow: 0 8px 24px -16px rgb(0 0 0 / 0.35);
   }
   :global(.blk > header) {
     display: flex;
@@ -805,7 +805,7 @@ const state = {
     padding: 0.45rem 0.6rem 0.45rem 0.9rem;
     border-bottom: 1px solid var(--rule);
     background: var(--paper);
-    border-radius: 4px 4px 0 0;
+    border-radius: 8px 4px 0 0;
   }
   :global(.bt) {
     font-size: var(--step--1);
@@ -826,7 +826,7 @@ const state = {
     padding: 0 0.5rem;
     border: 1px solid var(--rule);
     background: var(--surface);
-    border-radius: 3px;
+    border-radius: 8px;
     cursor: pointer;
     color: var(--ink-2);
   }
@@ -859,7 +859,7 @@ const state = {
     padding: 0 0.5rem;
     border: 1px solid var(--rule);
     background: var(--paper);
-    border-radius: 3px;
+    border-radius: 8px;
     cursor: pointer;
     color: var(--ink-2);
   }
@@ -872,7 +872,7 @@ const state = {
   }
   :global(.rte) {
     border: 1px solid var(--rule-strong);
-    border-radius: 4px;
+    border-radius: 8px;
     background: var(--surface);
   }
   :global(.rte:focus-within) {
@@ -890,7 +890,7 @@ const state = {
     padding: 0.3rem 0.4rem;
     background: var(--surface);
     border-bottom: 1px solid var(--rule);
-    border-radius: 4px 4px 0 0;
+    border-radius: 8px 4px 0 0;
   }
   :global(.tb) {
     display: inline-flex;
@@ -901,7 +901,7 @@ const state = {
     min-width: 1.9rem;
     padding: 0 0.25rem;
     border: 0;
-    border-radius: 3px;
+    border-radius: 8px;
     background: transparent;
     color: var(--ink-2);
     cursor: pointer;
@@ -944,7 +944,7 @@ const state = {
     background: transparent;
     height: 2rem;
     padding: 0 0.2rem;
-    border-radius: 3px;
+    border-radius: 8px;
     cursor: pointer;
     width: auto !important;
   }
@@ -963,8 +963,8 @@ const state = {
     z-index: 30;
     background: var(--surface);
     border: 1px solid var(--rule-strong);
-    border-radius: 4px;
-    box-shadow: 0 12px 28px -12px rgb(12 33 52 / 0.4);
+    border-radius: 8px;
+    box-shadow: 0 12px 28px -12px rgb(0 0 0 / 0.4);
     padding: 0.5rem;
     display: grid;
     gap: 0.4rem;
@@ -980,8 +980,8 @@ const state = {
   :global(.sw) {
     width: 1.5rem;
     height: 1.5rem;
-    border-radius: 3px;
-    border: 1px solid rgb(12 33 52 / 0.15);
+    border-radius: 8px;
+    border: 1px solid rgb(0 0 0 / 0.15);
     cursor: pointer;
   }
   :global(.sw:hover) {
@@ -995,7 +995,7 @@ const state = {
     background: none;
     border: 0;
     padding: 0.35rem 0.4rem;
-    border-radius: 3px;
+    border-radius: 8px;
     cursor: pointer;
     color: var(--ink);
   }
@@ -1022,7 +1022,7 @@ const state = {
   :global(.pop.help code) {
     background: var(--paper-2);
     padding: 0 0.25em;
-    border-radius: 2px;
+    border-radius: 4px;
   }
   :global(.rte .wys .ProseMirror) {
     border: 0;
@@ -1032,13 +1032,13 @@ const state = {
   :global(.wys .ProseMirror img) {
     max-width: 100%;
     height: auto;
-    border-radius: 3px;
+    border-radius: 8px;
   }
   :global(.wys .ProseMirror img.ProseMirror-selectednode) {
     outline: 2px solid var(--magenta);
   }
   :global(.wys .ProseMirror mark) {
-    border-radius: 2px;
+    border-radius: 4px;
     padding: 0 0.1em;
   }
   :global(.blk.fullscreen) {
@@ -1080,7 +1080,7 @@ const state = {
   }
   :global(.wys .ProseMirror) {
     border: 1px solid var(--rule-strong);
-    border-radius: 3px;
+    border-radius: 8px;
     padding: 0.7rem 0.9rem;
     background: var(--surface);
     outline: none;
@@ -1141,7 +1141,7 @@ const state = {
   }
   :global(.mdpreview) {
     border: 1px dashed var(--rule-strong);
-    border-radius: 3px;
+    border-radius: 8px;
     padding: 0.8rem 1rem;
     min-height: 4rem;
   }
@@ -1163,7 +1163,7 @@ const state = {
     gap: 0.6rem;
     justify-items: start;
     border: 1px dashed var(--rule-strong);
-    border-radius: 3px;
+    border-radius: 8px;
     padding: 0.9rem;
   }
   :global(.imgbox.drop) {
@@ -1173,7 +1173,7 @@ const state = {
   :global(.imgbox img) {
     max-width: 100%;
     max-height: 22rem;
-    border-radius: 3px;
+    border-radius: 8px;
     border: 1px solid var(--rule);
   }
   :global(.up) {
@@ -1194,7 +1194,7 @@ const state = {
   }
   :global(.qcard) {
     border: 1px solid var(--rule);
-    border-radius: 3px;
+    border-radius: 8px;
     padding: 0.8rem 0.9rem;
     display: grid;
     gap: 0.5rem;

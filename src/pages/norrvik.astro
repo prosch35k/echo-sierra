@@ -241,7 +241,7 @@ const appTypes = [...new Set(approaches.map((a: any) => a.type))];
   .intro { padding-block: clamp(2.5rem, 1.5rem + 4vw, 5rem) var(--space-l); border-bottom: 1px solid var(--rule); }
   .crumb { color: var(--ink-3); margin-bottom: var(--space-l); }
   .head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-l); align-items: end; }
-  h1 { font-size: var(--step-4); letter-spacing: -0.035em; line-height: 0.98; max-width: 12ch; }
+  h1 { font-size: var(--step-4); letter-spacing: -0.015em; line-height: 0.98; max-width: 12ch; }
   .lede-wrap { display: grid; gap: var(--space-m); }
   .status { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; color: var(--ink-2); font-size: 0.92rem; }
   .facts { display: grid; grid-template-columns: repeat(3, 1fr); margin: var(--space-l) 0 0; border-top: 1.5px solid var(--ink); }
@@ -261,14 +261,14 @@ const appTypes = [...new Set(approaches.map((a: any) => a.type))];
   .chart-head { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: var(--space-l); align-items: baseline; margin-bottom: var(--space-m); }
   .chart-head h2 { margin: 0; }
   figure { margin: 0; }
-  figure img { display: block; width: 100%; height: auto; border: 1px solid var(--rule); box-shadow: 0 1px 2px rgb(12 33 52 / 0.06), 0 18px 36px -24px rgb(12 33 52 / 0.35); background: var(--surface-2); }
+  figure img { display: block; width: 100%; height: auto; border: 1px solid var(--rule); box-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 18px 36px -24px rgb(0 0 0 / 0.35); background: var(--surface-2); }
   figcaption { margin-top: 0.6rem; }
   .procs { padding-block: var(--space-l) var(--space-xl); border-top: 1px solid var(--rule); }
   .procs-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-m); flex-wrap: wrap;
     position: sticky; top: 4.25rem; z-index: 5; background: color-mix(in srgb, var(--paper) 92%, transparent);
     backdrop-filter: blur(8px); padding-block: 0.9rem; margin-bottom: var(--space-m); border-bottom: 1px solid var(--rule); }
   .procs-head h2 { margin: 0; }
-  .rwy-switch { display: inline-flex; border: 1.5px solid var(--ink); border-radius: 3px; overflow: hidden; }
+  .rwy-switch { display: inline-flex; border: 1.5px solid var(--ink); border-radius: 8px; overflow: hidden; }
   .rwy-switch button { appearance: none; border: 0; background: transparent; color: var(--ink); font: 600 1rem var(--font-display);
     padding: 0.6rem 1.1rem; min-height: 2.75rem; cursor: pointer; display: inline-flex; align-items: center; gap: 0.5rem;
     transition: background-color 0.2s var(--ease-out), color 0.2s var(--ease-out); }
