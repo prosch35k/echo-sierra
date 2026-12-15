@@ -74,6 +74,8 @@ export interface OutlineLesson {
   section_id: number | null;
   done: number | null;
   best: number | null;
+  /** Tests: the student's result so far. */
+  test: 'passed' | 'pending' | 'failed' | null;
   state: 'draft' | 'published' | 'changed';
   updated_at: number;
   /** Hidden from students and mentors: itself (own) or because a section around it is. */
@@ -103,6 +105,8 @@ export async function outline(courseId: number, cid: number, all = false, showHi
         `SELECT l.id, l.slug, ${all ? 'l.title' : 'coalesce(l.published_title, l.title)'} AS title, l.position, l.section_id, l.updated_at, l.hidden,
           (SELECT completed_at FROM progress p WHERE p.lesson_id = l.id AND p.cid = ?2) AS done,
           (SELECT round(max(score * 100.0 / max(total, 1))) FROM test_attempts q WHERE q.lesson_id = l.id AND q.cid = ?2 AND q.status = 'marked' AND q.preview = 0) AS best,
+          (SELECT CASE WHEN max(q.passed) = 1 THEN 'passed' WHEN max(q.status = 'submitted') = 1 THEN 'pending' WHEN count(*) > 0 THEN 'failed' END
+             FROM test_attempts q WHERE q.lesson_id = l.id AND q.cid = ?2 AND q.preview = 0 AND q.mode = 'test' AND q.status <> 'open') AS test,
           CASE WHEN l.published_blocks IS NULL THEN 'draft'
                WHEN l.published_blocks = l.blocks AND l.published_title = l.title THEN 'published' ELSE 'changed' END AS state
          FROM lessons l WHERE l.course_id = ?1 ${all ? '' : 'AND l.published_blocks IS NOT NULL'}`,

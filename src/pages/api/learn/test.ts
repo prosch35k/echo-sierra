@@ -29,7 +29,7 @@ export const prerender = false;
 async function state(u: User, lessonId: number, blockId: string, draft: boolean) {
   const { quiz, draft: preview } = await loadQuiz(u, lessonId, blockId, draft);
   let rows = await attemptsFor(u.cid, lessonId, blockId, preview);
-  if (await closeExpired(rows)) rows = await attemptsFor(u.cid, lessonId, blockId, preview);
+  if (await closeExpired(rows, quiz.pass)) rows = await attemptsFor(u.cid, lessonId, blockId, preview);
   const allowed = quiz.mode === 'test' && quiz.attempts ? quiz.attempts + (await extraAttempts(u.cid, lessonId, blockId)) : 0;
   const open = rows.find((r) => r.status === 'open');
   const count = quiz.items.filter((it) => it.t !== 'info').length;
@@ -91,7 +91,8 @@ export const POST: APIRoute = ({ request, locals }) =>
     }
     const a = await d.prepare('SELECT * FROM test_attempts WHERE id = ?').bind(Number(b.attempt)).first<AttemptRow>();
     if (a && a.cid === u.cid && a.status === 'open' && a.due_at && now() > a.due_at + 60) {
-      await finish(a);
+      const { quiz } = await loadQuiz(u, a.lesson_id, a.block_id, Boolean(a.preview));
+      await finish(a, undefined, quiz.pass);
       throw new Error('Time is up. Your saved answers have been handed in.');
     }
     checkSave(a, u);
@@ -100,8 +101,8 @@ export const POST: APIRoute = ({ request, locals }) =>
       await d.prepare("UPDATE test_attempts SET answers = ? WHERE id = ? AND status = 'open'").bind(JSON.stringify(answers), a!.id).run();
       return json({ ok: true, savedAt: now() });
     }
-    await finish(a!, answers);
-    const done = await d.prepare('SELECT * FROM test_attempts WHERE id = ?').bind(a!.id).first<AttemptRow>();
     const { quiz } = await loadQuiz(u, a!.lesson_id, a!.block_id, Boolean(a!.preview));
+    await finish(a!, answers, quiz.pass);
+    const done = await d.prepare('SELECT * FROM test_attempts WHERE id = ?').bind(a!.id).first<AttemptRow>();
     return json({ attempt: attemptView(done!, { reveal: done!.mode === 'practice' }), pass: quiz.pass, passed: passed(quiz, done!), state: await state(u, lessonId, blockId, Boolean(b.draft)) });
   });

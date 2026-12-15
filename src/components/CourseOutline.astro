@@ -16,10 +16,12 @@ const visible = items.filter((i) => i.kind === 'lesson' || i.lessons > 0);
   {
     visible.map((i) =>
       i.kind === 'lesson' ? (
-        <li class={`ls${i.done ? ' done' : ''}${i.hidden || i.hiddenByParent ? ' hid' : ''}`}>
+        <li class={`ls${i.done ? ' done' : i.test === 'pending' ? ' pending' : i.test === 'failed' ? ' failed' : ''}${i.hidden || i.hiddenByParent ? ' hid' : ''}`}>
           <a href={`/learn/${course}/${i.slug}/`}>{i.title}{!!(i.hidden || i.hiddenByParent) && <span class="hidtag">Hidden</span>}</a>
           <span class="meta data small">
-            {i.best !== null && `Quiz best ${i.best}%`}
+            {!i.done && i.test === 'pending' && <span class="st-tag">Awaiting marking</span>}
+            {!i.done && i.test === 'failed' && <span class="st-tag">Not passed{i.best !== null ? ` · ${i.best}%` : ''}</span>}
+            {i.best !== null && (i.done || !i.test) && `${i.test ? 'Best' : 'Quiz best'} ${i.best}%`}
             {i.done ? (
               <span class="ok" role="img" aria-label="Done"><Fragment set:html={ICONS.check(18)} /></span>
             ) : (
@@ -206,6 +208,27 @@ const visible = items.filter((i) => i.kind === 'lesson' || i.lessons > 0);
   .d2 > .sec.alldone {
     background: var(--ok-bg);
     border-color: var(--ok-line);
+  }
+  /* Tests: handed in and waiting for a mentor (yellow), or not passed (red) */
+  .ls.pending {
+    background: var(--warn-bg);
+    border-bottom-color: var(--warn-line);
+    border-radius: 3px;
+  }
+  .ls.failed {
+    background: var(--bad-bg);
+    border-bottom-color: var(--bad-line);
+    border-radius: 3px;
+  }
+  .st-tag {
+    font-family: var(--font-body);
+    font-weight: 600;
+  }
+  .pending .st-tag {
+    color: var(--warn-ink);
+  }
+  .failed .st-tag {
+    color: var(--bad-ink);
   }
   .alldone .ls.done {
     background: transparent;

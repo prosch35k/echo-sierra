@@ -28,6 +28,7 @@ export interface AttemptRow {
   submitted_at: number | null;
   marked_at: number | null;
   marked_by: number | null;
+  passed: number | null;
 }
 
 const err = (message: string, status = 400) => Object.assign(new Error(message), { status });
@@ -88,8 +89,8 @@ export function autoMarks(qs: Question[], answers: Answer[]) {
   });
 }
 
-/** Hand an attempt in and mark what can be marked automatically. */
-export async function finish(a: AttemptRow, answers?: Answer[]) {
+/** Hand an attempt in and mark what can be marked automatically. `pass` is the test's pass mark in percent. */
+export async function finish(a: AttemptRow, answers: Answer[] | undefined, pass: number) {
   const qs = parse<Question[]>(a.questions, []);
   const ans = answers ?? parse<Answer[]>(a.answers, []);
   const marks = autoMarks(qs, ans);
@@ -101,11 +102,12 @@ export async function finish(a: AttemptRow, answers?: Answer[]) {
   const t = now();
   await db()
     .prepare(
-      `UPDATE test_attempts SET answers = ?, marks = ?, score = ?, total = ?, status = ?, submitted_at = ?, marked_at = ?
+      `UPDATE test_attempts SET answers = ?, marks = ?, score = ?, total = ?, status = ?, submitted_at = ?, marked_at = ?, passed = ?
        WHERE id = ? AND status = 'open'`,
     )
-    .bind(JSON.stringify(ans), JSON.stringify(marks), needsPerson ? null : got, total, needsPerson ? 'submitted' : 'marked', t, needsPerson ? null : t, a.id)
+    .bind(JSON.stringify(ans), JSON.stringify(marks), needsPerson ? null : got, total, needsPerson ? 'submitted' : 'marked', t, needsPerson ? null : t, needsPerson ? null : reached(got, total, pass) ? 1 : 0, a.id)
     .run();
+  if (!needsPerson && a.mode === 'test' && !a.preview) await syncDone(a.cid, a.lesson_id, reached(got, total, pass));
   // Written answers to mark: tell training staff. The notification goes away for everyone once someone marks it.
   if (needsPerson && !a.preview) {
     const info = await db()
@@ -120,11 +122,21 @@ export async function finish(a: AttemptRow, answers?: Answer[]) {
 /** Where a handed-in test is marked; also identifies its "needs marking" notifications. */
 export const markingLink = (id: number) => `/admin/marking/${id}/`;
 
+/** Did a score reach the pass mark (percent)? */
+export const reached = (score: number, total: number, pass: number) => (total ? (score / total) * 100 : 100) >= pass - 1e-9;
+
+/** A passed test marks its lesson as done. A test that's marked again and no longer passes un-marks it. */
+export async function syncDone(cid: number, lessonId: number, ok: boolean) {
+  if (ok) await db().prepare('INSERT OR IGNORE INTO progress (cid, lesson_id, completed_at) VALUES (?, ?, ?)').bind(cid, lessonId, now()).run();
+  else if (!(await db().prepare("SELECT 1 FROM test_attempts WHERE cid = ? AND lesson_id = ? AND passed = 1 AND preview = 0").bind(cid, lessonId).first()))
+    await db().prepare('DELETE FROM progress WHERE cid = ? AND lesson_id = ?').bind(cid, lessonId).run();
+}
+
 /** Hand in attempts whose time is up, with the answers saved so far. */
-export async function closeExpired(rows: AttemptRow[]) {
+export async function closeExpired(rows: AttemptRow[], pass: number) {
   const t = now();
   let changed = false;
-  for (const a of rows) if (a.status === 'open' && a.due_at && t > a.due_at + GRACE) (await finish(a), (changed = true));
+  for (const a of rows) if (a.status === 'open' && a.due_at && t > a.due_at + GRACE) (await finish(a, undefined, pass), (changed = true));
   return changed;
 }
 

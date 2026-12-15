@@ -221,6 +221,10 @@ const MIGRATIONS: string[] = [
   ALTER TABLE lessons ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE sections ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0
   `,
+  // 12: whether a marked test attempt reached the pass mark (shown on the course page)
+  `
+  ALTER TABLE test_attempts ADD COLUMN passed INTEGER
+  `,
 ];
 
 let ready: Promise<void> | null = null;
