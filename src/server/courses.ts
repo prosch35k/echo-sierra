@@ -39,12 +39,13 @@ export async function allCourses() {
 
 /** Courses this user may read, with how many published lessons each has and how many they finished. */
 export async function coursesFor(u: User) {
+  const hide = u.role === 'staff' ? '' : `AND ${VISIBLE_SQL}`;
   const { results } = await db()
     .prepare(
       `SELECT c.*,
-        (SELECT count(*) FROM lessons l WHERE l.course_id = c.id AND l.published_blocks IS NOT NULL) AS lessons,
+        (SELECT count(*) FROM lessons l WHERE l.course_id = c.id AND l.published_blocks IS NOT NULL ${hide}) AS lessons,
         (SELECT count(*) FROM progress p JOIN lessons l ON l.id = p.lesson_id
-           WHERE l.course_id = c.id AND p.cid = ?1 AND l.published_blocks IS NOT NULL) AS done
+           WHERE l.course_id = c.id AND p.cid = ?1 AND l.published_blocks IS NOT NULL ${hide}) AS done
        FROM courses c`,
     )
     .bind(u.cid)
@@ -62,6 +63,7 @@ export interface SectionRow {
   parent_id: number | null;
   title: string;
   position: number;
+  hidden: number;
 }
 export interface OutlineLesson {
   kind: 'lesson';
@@ -74,9 +76,13 @@ export interface OutlineLesson {
   best: number | null;
   state: 'draft' | 'published' | 'changed';
   updated_at: number;
+  /** Hidden from students and mentors: itself (own) or because a section around it is. */
+  hidden: number;
+  hiddenByParent?: boolean;
 }
 export interface OutlineSection extends SectionRow {
   kind: 'section';
+  hiddenByParent?: boolean;
   items: (OutlineSection | OutlineLesson)[];
   lessons: number; // lessons inside, all levels
   done: number;
@@ -86,14 +92,15 @@ export type OutlineItem = OutlineSection | OutlineLesson;
 /**
  * A course as a tree: sections, subsections and lessons, each level in its own order.
  * Lessons outside any section come first. With `all`, unpublished lessons are included (for the editor).
+ * Hidden lessons and sections are left out unless `showHidden` (training staff).
  */
-export async function outline(courseId: number, cid: number, all = false) {
+export async function outline(courseId: number, cid: number, all = false, showHidden = all) {
   const d = db();
   const [{ results: secs }, { results: ls }] = await Promise.all([
     d.prepare('SELECT * FROM sections WHERE course_id = ?').bind(courseId).all<SectionRow>(),
     d
       .prepare(
-        `SELECT l.id, l.slug, ${all ? 'l.title' : 'coalesce(l.published_title, l.title)'} AS title, l.position, l.section_id, l.updated_at,
+        `SELECT l.id, l.slug, ${all ? 'l.title' : 'coalesce(l.published_title, l.title)'} AS title, l.position, l.section_id, l.updated_at, l.hidden,
           (SELECT completed_at FROM progress p WHERE p.lesson_id = l.id AND p.cid = ?2) AS done,
           (SELECT round(max(score * 100.0 / max(total, 1))) FROM test_attempts q WHERE q.lesson_id = l.id AND q.cid = ?2 AND q.status = 'marked' AND q.preview = 0) AS best,
           CASE WHEN l.published_blocks IS NULL THEN 'draft'
@@ -115,8 +122,18 @@ export async function outline(courseId: number, cid: number, all = false) {
     for (const i of items) if (i.kind === 'section') sort(i.items);
   };
   // Lessons outside any section first, then sections in order.
-  const loose = root.filter((i) => i.kind === 'lesson');
-  const tops = root.filter((i) => i.kind === 'section');
+  // Hiding a section hides everything in it.
+  const mark = (items: OutlineItem[], parentHidden: boolean): OutlineItem[] =>
+    items
+      .map((i) => {
+        i.hiddenByParent = parentHidden;
+        if (i.kind === 'section') i.items = mark(i.items, parentHidden || !!i.hidden);
+        return i;
+      })
+      .filter((i) => showHidden || !(i.hidden || i.hiddenByParent));
+  const shown = mark(root, false);
+  const loose = shown.filter((i) => i.kind === 'lesson');
+  const tops = shown.filter((i) => i.kind === 'section');
   sort(loose);
   sort(tops);
   const count = (s: OutlineSection): [number, number] => {
@@ -172,3 +189,12 @@ export const ago = (t: number | null | undefined) => {
   for (const [n, w] of steps) if (s >= n) { const k = Math.floor(s / n); return `${k} ${w}${k === 1 ? '' : 's'} ago`; }
   return 'just now';
 };
+
+/** SQL condition: lesson `l` is not hidden, itself or by its section or the section around that. */
+export const VISIBLE_SQL = `l.hidden = 0 AND NOT EXISTS (SELECT 1 FROM sections s WHERE s.id = l.section_id
+  AND (s.hidden = 1 OR EXISTS (SELECT 1 FROM sections p WHERE p.id = s.parent_id AND p.hidden = 1)))`;
+
+/** Is this lesson hidden from students and mentors? */
+export async function lessonHidden(lessonId: number) {
+  return !(await db().prepare(`SELECT 1 FROM lessons l WHERE l.id = ? AND ${VISIBLE_SQL}`).bind(lessonId).first());
+}

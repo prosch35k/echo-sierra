@@ -20,22 +20,36 @@ const hidden = (action: string, extra: Record<string, string | number> = {}) =>
 <ol class={`ao d${depth}`} data-parent={parent ?? ''} data-depth={depth} data-course={courseId}>
   {
     items.map((it) => {
+      const eye = (
+        <button
+          class="tool eye"
+          type="button"
+          data-hide={it.kind}
+          data-id={it.id}
+          aria-pressed={it.hidden ? 'true' : 'false'}
+          aria-label={`${it.hidden ? 'Show' : 'Hide'} ${it.title} ${it.hidden ? 'to' : 'from'} students and mentors`}
+          title={it.hidden ? 'Hidden from students and mentors. Click to show.' : 'Visible to students and mentors. Click to hide.'}
+        >
+          <Fragment set:html={it.hidden ? ICONS.eyeOff(18) : ICONS.eye(18)} />
+        </button>
+      );
       const grip = (
         <button class="grip" type="button" aria-label={`Drag to move ${it.title}`} title="Drag to move">
           <Fragment set:html={ICONS.grip(18)} />
         </button>
       );
       return it.kind === 'lesson' ? (
-        <li class="al" data-kind="lesson" data-id={it.id}>
+        <li class:list={['al', it.hidden && 'is-hidden']} data-kind="lesson" data-id={it.id}>
           <div class="lt">
             <span class={`dot ${it.state}`} tabindex="0" role="img" aria-label={STATE[it.state]} data-tip={STATE[it.state]}></span>
             <a href={`/admin/lessons/${it.id}/`}><b>{it.title}</b></a>
           </div>
           <span class="small muted edited" title={fmtDate(it.updated_at)}>last edited {ago(it.updated_at)}</span>
+          {eye}
           {grip}
         </li>
       ) : (
-        <li class={`as as${depth}`} data-kind="section" data-id={it.id}>
+        <li class:list={[`as as${depth}`, it.hidden && 'is-hidden']} data-kind="section" data-id={it.id}>
           <div class="ash">
             <span class="ren">
               <button class="stt" type="button" data-rename={it.id} title="Click to rename">{it.title}</button>
@@ -56,6 +70,7 @@ const hidden = (action: string, extra: Record<string, string | number> = {}) =>
                 )}
               </div>
             </details>
+            {eye}
             <form method="post" class="rm" onsubmit="return confirm('Remove this section? Its lessons and subsections move up a level; nothing is deleted.')">
               <Fragment set:html={hidden('delete-section', { section: it.id })} />
               <button class="tool danger" type="submit" aria-label={`Remove section ${it.title}`} title="Remove section"><Fragment set:html={ICONS.trash(18)} /></button>
@@ -70,6 +85,36 @@ const hidden = (action: string, extra: Record<string, string | number> = {}) =>
 </ol>
 
 <style>
+  /* Hidden from students and mentors: faded, with a tag; a hidden section fades everything inside it */
+  .is-hidden > .ash,
+  .is-hidden > .lt,
+  .is-hidden > .edited,
+  .as.is-hidden .al > .lt,
+  .as.is-hidden .al > .edited,
+  .as.is-hidden .as > .ash {
+    opacity: 0.5;
+  }
+  .is-hidden > .ash .stt::after,
+  .al.is-hidden > .lt::after {
+    content: 'Hidden';
+    margin-left: 0.6rem;
+    padding: 0.05rem 0.45rem;
+    border-radius: 999px;
+    background: var(--paper-2);
+    color: var(--ink-2);
+    font-family: var(--font-body);
+    font-size: 0.72rem;
+    font-weight: 600;
+    vertical-align: middle;
+    letter-spacing: 0;
+  }
+  .eye[aria-pressed='true'] {
+    color: var(--magenta);
+    opacity: 1;
+  }
+  .eye {
+    color: var(--ink-3);
+  }
   .ao {
     list-style: none;
     margin: 0;
@@ -91,7 +136,7 @@ const hidden = (action: string, extra: Record<string, string | number> = {}) =>
   }
   .al {
     display: grid;
-    grid-template-columns: 1fr auto auto;
+    grid-template-columns: 1fr auto auto auto;
     gap: 0.8rem;
     align-items: center;
     padding: 0.55rem 0;
@@ -290,7 +335,11 @@ const hidden = (action: string, extra: Record<string, string | number> = {}) =>
   }
   @media (max-width: 760px) {
     .al {
-      grid-template-columns: 1fr auto;
+      grid-template-columns: 1fr auto auto;
+    }
+    .al .eye {
+      grid-column: 2;
+      grid-row: 1 / span 2;
     }
     .edited {
       grid-column: 1;
@@ -309,7 +358,7 @@ const hidden = (action: string, extra: Record<string, string | number> = {}) =>
       display: none;
     }
     .al .grip {
-      grid-column: 2;
+      grid-column: 3;
       grid-row: 1 / span 2;
     }
     .d1,

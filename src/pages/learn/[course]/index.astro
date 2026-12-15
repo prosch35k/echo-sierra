@@ -10,7 +10,7 @@ const u = Astro.locals.user;
 if (!u) return Astro.redirect('/login/?next=' + encodeURIComponent(Astro.url.pathname));
 const course = await courseBySlug(Astro.params.course!);
 if (!course || !canRead(u, course.training)) return new Response('Not found', { status: 404 });
-const { tree, lessons } = await outline(course.id, u.cid);
+const { tree, lessons } = await outline(course.id, u.cid, false, u.role === 'staff');
 const numbers = new Map(lessons.map((l, i) => [l.id, i + 1]));
 const next = lessons.find((l) => !l.done);
 const done = lessons.filter((l) => l.done).length;

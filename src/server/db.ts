@@ -216,6 +216,11 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX course_amendments_course ON course_amendments(course_id, made_on)
   `,
+  // 11: lessons and sections can be hidden from students and mentors (staff still see them)
+  `
+  ALTER TABLE lessons ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE sections ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0
+  `,
 ];
 
 let ready: Promise<void> | null = null;

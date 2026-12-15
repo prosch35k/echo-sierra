@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { db, now } from '../../../server/db';
 import { canRead } from '../../../server/auth';
+import { lessonHidden } from '../../../server/courses';
 import { body, handle, json, need } from '../../../server/http';
 export const prerender = false;
 
@@ -13,7 +14,7 @@ export const POST: APIRoute = ({ request, locals }) =>
       .prepare('SELECT c.training FROM lessons l JOIN courses c ON c.id = l.course_id WHERE l.id = ? AND l.published_blocks IS NOT NULL')
       .bind(Number(lesson))
       .first<{ training: string }>();
-    if (!row || !canRead(u, row.training)) throw new Error('Lesson not found.');
+    if (!row || !canRead(u, row.training) || (u.role !== 'staff' && (await lessonHidden(Number(lesson))))) throw new Error('Lesson not found.');
     if (done) await db().prepare('INSERT OR REPLACE INTO progress (cid, lesson_id, completed_at) VALUES (?, ?, ?)').bind(u.cid, Number(lesson), now()).run();
     else await db().prepare('DELETE FROM progress WHERE cid = ? AND lesson_id = ?').bind(u.cid, Number(lesson)).run();
     return json({ ok: true });

@@ -79,10 +79,10 @@ const q = Astro.url.searchParams;
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 ---
 
-<Base title="Trainings · Echo Sierra" user={u}>
+<Base title="Training Categories · Echo Sierra" user={u}>
   <div class="app">
     <header class="page-head wrap tight">
-      <h1>Trainings</h1>
+      <h1>Training Categories</h1>
       <p class="lede muted">The trainings a course can be for, and that you give people on the People page. Students see the courses for every training they have.</p>
     </header>
     <section class="section wrap">
@@ -93,7 +93,7 @@ const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
           <p class="small muted">Click a name to rename it. Drag the handle to change the order, which is also the order courses are listed in.</p>
           <form method="post">
             <input type="hidden" name="action" value="add" />
-            <button class="btn btn-primary btn-small" type="submit">+ Add training</button>
+            <button class="btn btn-primary btn-small" type="submit">+ Add category</button>
           </form>
         </div>
         {

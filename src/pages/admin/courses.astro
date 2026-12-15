@@ -80,6 +80,12 @@ if (Astro.request.method === 'POST') {
         await db().prepare('UPDATE course_amendments SET made_on = ?, text = ?, updated_at = ? WHERE id = ? AND course_id = ?').bind(madeOn, text, now(), Number(f.get('aid')), id).run();
       return Astro.redirect(`/admin/courses/?c=${id}#amend`);
     }
+  } else if (action === 'set-hidden') {
+    // Hide or show a lesson or section for students and mentors (training staff always see it).
+    const kind = f.get('kind') === 'section' ? 'sections' : 'lessons';
+    const hidden = f.get('hidden') === '1' ? 1 : 0;
+    await db().prepare(`UPDATE ${kind} SET hidden = ? WHERE id = ? AND course_id = ?`).bind(hidden, Number(f.get('item')), id).run();
+    return new Response(JSON.stringify({ ok: true, hidden }), { headers: { 'content-type': 'application/json' } });
   } else if (action === 'publish-all') {
     // Publish every lesson in the course that is a draft or has unpublished changes, each kept as a version.
     const d = db();
@@ -381,7 +387,7 @@ const today = new Date().toISOString().slice(0, 10);
                 <AdminOutline items={ol!.tree} courseId={course.id} />
                 <p class="small muted" id="dragMsg" role="status"></p>
               )}
-              <p class="small muted">Drag the handle to reorder or move into another section. Click a section's name to rename it.</p>
+              <p class="small muted">Drag the handle to reorder or move into another section. Click a section's name to rename it. The eye hides a lesson or section from students and mentors.</p>
               <form method="post" class="del" onsubmit={`return confirm('Delete the course “${course.title.replace(/'/g, '')}” with all its ${lessons.length} lessons, their history and students’ progress? This can’t be undone.')`}>
                 <input type="hidden" name="action" value="delete-course" />
                 <input type="hidden" name="id" value={course.id} />
@@ -465,6 +471,9 @@ const today = new Date().toISOString().slice(0, 10);
 
 <script>
   import Sortable from 'sortablejs';
+  import { ICONS } from '../../lib/icons';
+  const EYE = ICONS.eye(18);
+  const EYE_OFF = ICONS.eyeOff(18);
   // Dragging lessons and sections in the outline; every drop saves the whole outline.
   const root = document.querySelector<HTMLOListElement>('ol.ao.d0');
   if (root) {
@@ -550,6 +559,34 @@ const today = new Date().toISOString().slice(0, 10);
       if (b) { b.scrollIntoView({ block: 'center' }); rename(b); }
       history.replaceState(null, '', location.pathname + location.search.replace(/[?&]rename=\d+/, ''));
     }
+    // The eye: hide or show a lesson or section for students and mentors.
+    root.addEventListener('click', async (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-hide]');
+      if (!b) return;
+      const hide = b.getAttribute('aria-pressed') !== 'true';
+      const fd = new FormData();
+      fd.set('action', 'set-hidden');
+      fd.set('id', courseId);
+      fd.set('kind', b.dataset.hide!);
+      fd.set('item', b.dataset.id!);
+      fd.set('hidden', hide ? '1' : '0');
+      b.disabled = true;
+      const r = await fetch(location.pathname + location.search.replace(/[?&](rename|fresh)=\d+/, ''), { method: 'POST', body: fd }).catch(() => null);
+      b.disabled = false;
+      if (!r?.ok) {
+        if (note) note.textContent = 'Could not change that. Try again.';
+        return;
+      }
+      const li = b.closest('li')!;
+      li.classList.toggle('is-hidden', hide);
+      b.setAttribute('aria-pressed', String(hide));
+      b.title = hide ? 'Hidden from students and mentors. Click to show.' : 'Visible to students and mentors. Click to hide.';
+      const name = li.querySelector('.stt, .lt b')?.textContent ?? '';
+      b.setAttribute('aria-label', `${hide ? 'Show' : 'Hide'} ${name} ${hide ? 'to' : 'from'} students and mentors`);
+      b.innerHTML = hide ? EYE_OFF : EYE;
+      if (note) note.textContent = `${name} is now ${hide ? 'hidden from' : 'visible to'} students and mentors.`;
+    });
+
     // Close an open + menu when clicking elsewhere or pressing Escape.
     const closeMenus = (except?: Element | null) =>
       root.querySelectorAll<HTMLDetailsElement>('details.add[open]').forEach((d) => d !== except && (d.open = false));

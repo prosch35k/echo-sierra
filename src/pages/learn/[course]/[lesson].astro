@@ -24,13 +24,15 @@ const html = renderBlocks(blocks, { simBase: '/sim/', mediaBase: '/media/' });
 const quizzes = blocks.filter((b) => b.type === 'quiz').map((b) => b.id);
 const bookings = blocks.filter((b) => b.type === 'booking').map((b) => b.id);
 
-const ol = await outline(course.id, u.cid);
+const ol = await outline(course.id, u.cid, false, u.role === 'staff');
 const all = ol.lessons;
 // Section and subsection the lesson is in, for the breadcrumb
 const secById = new Map(ol.sections.map((x) => [x.id, x]));
 const trail: string[] = [];
 for (let sid = (lesson as any).section_id as number | null; sid && secById.get(sid); sid = secById.get(sid)!.parent_id) trail.unshift(secById.get(sid)!.title);
 const i = all.findIndex((l) => l.id === lesson.id);
+// Hidden from students and mentors (it isn't in their outline).
+if (i < 0 && u.role !== 'staff' && !draft) return new Response('Not found', { status: 404 });
 const prev = i > 0 ? all[i - 1] : null;
 const next = i >= 0 && i < all.length - 1 ? all[i + 1] : null;
 const done = Boolean(all[i]?.done);
