@@ -8,7 +8,7 @@ This repository is the website. The browser radar simulator has its own reposito
 
 ## What's in it
 
-- **Public pages**: home, Get Started guide, the draft Norrvik airspace, a booking-calendar prototype at `/dashboard`.
+- **Public pages**: home, Get Started guide, the draft Norrvik airspace.
 - **Courses** (replaces Moodle): log in with VATSIM, read lessons, mark them done, take practice quizzes and tests, book sessions with mentors.
 - **Tests**: limited attempts, time limit, pass mark, answers saved as you go. All Moodle question types work, including essays (marked by a mentor) and drag and drop.
 - **Staff tools**: course and lesson editor, Moodle import, people and trainings, marking, an amendment record per course.
