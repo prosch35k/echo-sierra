@@ -93,19 +93,19 @@ const firstNeeded = locked.length ? all.find((l) => l.title === locked[0]) : nul
       <div class="lesson-body" set:html={html} />
 
       <footer class="lesson-foot">
+        <div class="done-row">
+          {hasTest ? (
+            <p class={`testdone small${done ? ' is-done' : ''}`}>
+              {done ? <Fragment set:html={`${ICONS.check(16)} Done`} /> : 'Done when you pass the test'}
+            </p>
+          ) : (
+            <button type="button" class={`btn btn-small ${done ? 'btn-quiet is-done' : 'btn-primary'}`} id="done" data-done={done ? '1' : '0'} data-lesson={lesson.id} title="Click again to undo">
+              <Fragment set:html={done ? `${ICONS.check(16)} Done` : 'Mark lesson as done'} />
+            </button>
+          )}
+        </div>
         <nav class="pn" aria-label="Lessons">
           <div class="pn-l">{prev && <a class="prev" href={`/learn/${course.slug}/${prev.slug}/`}><Fragment set:html={ICONS.arrowLeft(16)} /><span><small>Previous</small>{prev.title}</span></a>}</div>
-          <div class="pn-m">
-            {hasTest ? (
-              <p class={`testdone small${done ? ' is-done' : ''}`}>
-                {done ? <Fragment set:html={`${ICONS.check(16)} Done`} /> : 'Done when you pass the test'}
-              </p>
-            ) : (
-              <button type="button" class={`btn btn-small ${done ? 'btn-quiet is-done' : 'btn-primary'}`} id="done" data-done={done ? '1' : '0'} data-lesson={lesson.id} title="Click again to undo">
-                <Fragment set:html={done ? `${ICONS.check(16)} Done` : 'Mark lesson as done'} />
-              </button>
-            )}
-          </div>
           <div class="pn-r">
             {next && <a class="next" href={`/learn/${course.slug}/${next.slug}/`}><span><small>Next</small>{next.title}</span><Fragment set:html={ICONS.arrowRight(16)} /></a>}
             {!next && <a class="next" href={`/learn/${course.slug}/`}><span><small>Finished</small>Back to the course</span><Fragment set:html={ICONS.arrowRight(16)} /></a>}
@@ -394,18 +394,20 @@ const firstNeeded = locked.length ? all.find((l) => l.title === locked[0]) : nul
     padding-top: 1.4rem;
     border-top: 1px solid var(--rule-strong);
   }
-  /* Previous | done | next: three fixed columns, so nothing moves when the button changes */
+  /* The done button has a row of its own; Previous and Next sit on the row below and never move */
+  .done-row {
+    display: flex;
+    min-height: 2.75rem;
+    align-items: center;
+    margin-bottom: 1.2rem;
+  }
   .pn {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     align-items: center;
     gap: 1rem 1.5rem;
     font-family: var(--font-display);
     font-weight: 600;
-  }
-  .pn-m {
-    display: flex;
-    justify-content: center;
   }
   .pn-r {
     display: flex;
@@ -430,13 +432,6 @@ const firstNeeded = locked.length ? all.find((l) => l.title === locked[0]) : nul
     text-align: right;
   }
   @media (max-width: 640px) {
-    .pn {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    }
-    .pn-m {
-      grid-column: 1 / -1;
-      grid-row: 1;
-    }
     #done {
       width: 100%;
     }
