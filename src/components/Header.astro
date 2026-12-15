@@ -41,10 +41,9 @@ const home = url('');
       </button>
       <details class="me manage marker-only">
         <summary aria-label="Staff tools" title="Staff tools">
-          <span class="mg">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4.5" width="14" height="16" rx="2" /><path d="M9 4.5V3.5h6v1M9 11l2 2 4-4M9 16.5h6" /></svg>
-            <span class="mg-t">Manage</span>
-            <svg class="mg-c" viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" /></svg>
+          <span class="ico mg">
+            <svg class="mg-tool" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" /></svg>
+            <svg class="mg-open" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
           </span>
         </summary>
         <div class="me-menu">
@@ -417,28 +416,21 @@ const home = url('');
   .manage summary {
     list-style: none;
   }
-  .mg {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    height: 2.2rem;
-    padding: 0 0.55rem;
-    margin-right: 0.4rem;
-    border-radius: 4px;
-    font: 600 0.92rem var(--font-display);
-    color: var(--ink);
-    transition: color 0.15s, background 0.15s;
+  .mg svg {
+    grid-area: 1 / 1;
+    transition: opacity 0.18s var(--ease-out), transform 0.25s var(--ease-out);
   }
-  .manage summary:hover .mg,
-  .manage[open] .mg {
-    color: var(--magenta);
-    background: var(--hover);
+  .mg .mg-open {
+    opacity: 0;
+    transform: rotate(-90deg) scale(0.7);
   }
-  .mg-c {
-    transition: transform 0.2s var(--ease-out);
+  .manage[open] .mg-tool {
+    opacity: 0;
+    transform: rotate(45deg) scale(0.7);
   }
-  .manage[open] .mg-c {
-    transform: rotate(180deg);
+  .manage[open] .mg-open {
+    opacity: 1;
+    transform: none;
   }
   .manage .me-menu {
     min-width: 13rem;
@@ -456,16 +448,6 @@ const home = url('');
     margin-top: 0.3rem;
     border-top: 1px solid var(--rule);
     padding-top: 0.65rem;
-  }
-  @media (max-width: 720px) {
-    .mg-t,
-    .mg-c {
-      display: none;
-    }
-    .mg {
-      padding: 0 0.4rem;
-      margin-right: 0;
-    }
   }
   .staff-only {
     display: none !important;
