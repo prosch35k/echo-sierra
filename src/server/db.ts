@@ -245,6 +245,31 @@ const MIGRATIONS: string[] = [
     updated_at INTEGER NOT NULL
   )
   `,
+  // 15: student competency: checklists per training, the students mentors follow, and the ticks
+  `
+  CREATE TABLE comp_lists (
+    training TEXT PRIMARY KEY,
+    items TEXT NOT NULL DEFAULT '[]',
+    updated_by INTEGER,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE TABLE comp_students (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    cid INTEGER NOT NULL,
+    training TEXT NOT NULL,
+    added_by INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    UNIQUE (cid, training)
+  );
+  CREATE TABLE comp_checks (
+    student_id INTEGER NOT NULL REFERENCES comp_students(id) ON DELETE CASCADE,
+    item TEXT NOT NULL,
+    by_cid INTEGER NOT NULL,
+    at INTEGER NOT NULL,
+    PRIMARY KEY (student_id, item)
+  )
+  `,
 ];
 
 let ready: Promise<void> | null = null;

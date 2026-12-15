@@ -1,0 +1,492 @@
+---
+/** Student competency: mentors follow students through a checklist for their training, until they are ready. */
+import Base from '../../../layouts/Base.astro';
+import '../../../styles/app.css';
+export const prerender = false;
+
+const u = Astro.locals.user;
+if (!u) return Astro.redirect('/login/?next=' + encodeURIComponent(Astro.url.pathname));
+if (u.role === 'student') return new Response('Only mentors and training staff can see this page.', { status: 403 });
+---
+
+<Base title="Student competency · Echo Sierra" user={u}>
+  <div class="app">
+    <header class="page-head wrap narrow">
+      <h1>Student competency</h1>
+      <p class="lede muted">Follow your students through what they must show for their rating or endorsement. Tick items off as they show them; once every item is ticked, the student is ready. All mentors see the same list.</p>
+    </header>
+    <section class="section wrap narrow cp">
+      <form class="cp-add" id="cp-add" autocomplete="off">
+        <label class="field">
+          Student
+          <input id="cp-who" type="text" list="cp-people" placeholder="Name or CID" required />
+          <datalist id="cp-people"></datalist>
+        </label>
+        <label class="field">
+          Training
+          <select id="cp-training" required></select>
+        </label>
+        <button class="btn btn-primary btn-small" type="submit">Add student</button>
+      </form>
+      <p class="small muted" id="cp-msg" role="status" aria-live="polite"></p>
+
+      <div class="cp-tools">
+        <label class="sr-only" for="cp-q">Search</label>
+        <input id="cp-q" type="search" placeholder="Search name or CID" />
+        <label class="sr-only" for="cp-ft">Training</label>
+        <select id="cp-ft"><option value="">All trainings</option></select>
+        <div class="seg" role="group" aria-label="Show">
+          <button type="button" data-st="" aria-pressed="true">All</button>
+          <button type="button" data-st="open" aria-pressed="false">In progress</button>
+          <button type="button" data-st="ready" aria-pressed="false">Ready</button>
+        </div>
+        <a class="cp-edit small" id="cp-edit" href="/admin/competency/checklists/" hidden>Edit checklists</a>
+      </div>
+
+      <ol class="cp-list" id="cp-list" aria-label="Students"></ol>
+      <p class="empty small muted" id="cp-empty" hidden></p>
+    </section>
+  </div>
+</Base>
+
+<script>
+  import { ICONS } from '../../../lib/icons';
+  type Item = { id: string; group: string; text: string };
+  type Student = { id: number; cid: number; name: string; training: string; created_at: number; added_name: string; checks: Record<string, { at: number; by: string }> };
+  type Data = { trainings: { code: string; kind: string; items: number }[]; lists: Record<string, Item[]>; students: Student[]; people: { cid: number; name: string }[]; staff: boolean; v: string };
+  const $ = (id: string) => document.getElementById(id)!;
+  const esc = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+  const MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+  const day = (t: number) => {
+    const d = new Date(t * 1000);
+    return `${String(d.getUTCDate()).padStart(2, '0')} ${MON[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+  };
+  let data: Data = { trainings: [], lists: {}, students: [], people: [], staff: false, v: '' };
+  const open = new Set<number>();
+  let busy = false;
+  let filter = { q: '', t: '', st: '' };
+
+  const api = async (body?: object) => {
+    const r = await fetch('/api/admin/competency', body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+    if (!r.ok) throw new Error((await r.text()) || 'Something went wrong');
+    return (await r.json()) as Data;
+  };
+  const act = async (body: object) => {
+    busy = true;
+    try {
+      data = await api(body);
+      $('cp-msg').textContent = '';
+      draw();
+    } catch (e) {
+      $('cp-msg').textContent = (e as Error).message;
+    } finally {
+      busy = false;
+    }
+  };
+
+  const progress = (s: Student) => {
+    const items = data.lists[s.training] ?? [];
+    const done = items.filter((i) => s.checks[i.id]).length;
+    return { items, done, ready: items.length > 0 && done === items.length };
+  };
+
+  const card = (s: Student) => {
+    const { items, done, ready } = progress(s);
+    const pct = items.length ? Math.round((done / items.length) * 100) : 0;
+    const groups: [string, Item[]][] = [];
+    for (const i of items) {
+      const g = groups.find((x) => x[0] === i.group);
+      g ? g[1].push(i) : groups.push([i.group, [i]]);
+    }
+    const body = items.length
+      ? groups
+          .map(
+            ([g, list]) => `${g ? `<h3 class="cp-g">${esc(g)}</h3>` : ''}<ul class="cp-items">${list
+              .map((i) => {
+                const c = s.checks[i.id];
+                return `<li class="cp-i${c ? ' on' : ''}"><label><input type="checkbox" data-check="${esc(i.id)}" ${c ? 'checked' : ''}><span class="cp-box" aria-hidden="true">${ICONS.check(14)}</span><span class="cp-t">${esc(i.text)}${c ? `<small>${esc(c.by)}, ${day(c.at)}</small>` : ''}</span></label></li>`;
+              })
+              .join('')}</ul>`,
+          )
+          .join('')
+      : `<p class="small muted cp-none">There’s no checklist for ${esc(s.training)} yet.${data.staff ? ` <a href="/admin/competency/checklists/?t=${encodeURIComponent(s.training)}">Write one</a>.` : ' Training staff can add one.'}</p>`;
+    return `<li class="cp-s${ready ? ' ready' : ''}" data-id="${s.id}">
+      <details${open.has(s.id) ? ' open' : ''}>
+        <summary>
+          <span class="cp-ch" aria-hidden="true">${ICONS.chevron(16)}</span>
+          <span class="cp-who"><b>${esc(s.name || `CID ${s.cid}`)}</b><span class="small muted">${s.name ? s.cid : 'Not logged in yet'}</span></span>
+          <span class="cp-tag">${esc(s.training)}</span>
+          <span class="cp-prog">${
+            ready
+              ? `<span class="cp-ready">${ICONS.check(14)} Ready</span>`
+              : `<span class="cp-bar" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="${items.length}" aria-valuenow="${done}"><i style="width:${pct}%"></i></span><span class="small muted cp-n">${done} / ${items.length}</span>`
+          }</span>
+        </summary>
+        <div class="cp-body">${body}
+          <p class="cp-foot small muted">Added by ${esc(s.added_name)}, ${day(s.created_at)} · <button type="button" class="linkish small danger" data-remove>Remove from the list</button></p>
+        </div>
+      </details>
+    </li>`;
+  };
+
+  const draw = () => {
+    // The add form's choices
+    const sel = $('cp-training') as HTMLSelectElement;
+    const keep = sel.value;
+    const opt = (t: { code: string; items: number }) => `<option value="${esc(t.code)}">${esc(t.code)}${t.items ? '' : ' (no checklist yet)'}</option>`;
+    const ratings = data.trainings.filter((t) => t.kind === 'rating');
+    const endorsements = data.trainings.filter((t) => t.kind !== 'rating');
+    sel.innerHTML = `<option value="" disabled ${keep ? '' : 'selected'}>Choose…</option>${ratings.length ? `<optgroup label="Ratings">${ratings.map(opt).join('')}</optgroup>` : ''}${endorsements.length ? `<optgroup label="Endorsements">${endorsements.map(opt).join('')}</optgroup>` : ''}`;
+    if (keep) sel.value = keep;
+    $('cp-people').innerHTML = data.people.map((p) => `<option value="${esc(p.name)} (${p.cid})"></option>`).join('');
+    const ft = $('cp-ft') as HTMLSelectElement;
+    ft.innerHTML = `<option value="">All trainings</option>${data.trainings.map((t) => `<option value="${esc(t.code)}"${t.code === filter.t ? ' selected' : ''}>${esc(t.code)}</option>`).join('')}`;
+    ($('cp-edit') as HTMLAnchorElement).hidden = !data.staff;
+
+    const q = filter.q.toLowerCase();
+    const shown = data.students.filter((s) => {
+      if (filter.t && s.training !== filter.t) return false;
+      if (q && !`${s.name} ${s.cid}`.toLowerCase().includes(q)) return false;
+      const r = progress(s).ready;
+      return !filter.st || (filter.st === 'ready' ? r : !r);
+    });
+    $('cp-list').innerHTML = shown.map(card).join('');
+    const empty = $('cp-empty');
+    empty.hidden = shown.length > 0;
+    empty.textContent = data.students.length ? 'No students match.' : 'No students yet. Add the first one above.';
+  };
+
+  // Adding: a name from the list or a plain CID
+  $('cp-add').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (busy) return;
+    const raw = ($('cp-who') as HTMLInputElement).value.trim();
+    const cid = Number((/\((\d{6,8})\)\s*$/.exec(raw) ?? /^(\d{6,8})$/.exec(raw) ?? [])[1]);
+    const training = ($('cp-training') as HTMLSelectElement).value;
+    if (!cid) return void ($('cp-msg').textContent = 'Pick a student from the list, or type their CID.');
+    if (!training) return void ($('cp-msg').textContent = 'Choose the training.');
+    const btn = $('cp-add').querySelector('button')!;
+    btn.disabled = true;
+    await act({ action: 'add', cid, training });
+    btn.disabled = false;
+    if (!$('cp-msg').textContent) {
+      ($('cp-who') as HTMLInputElement).value = '';
+      const added = data.students.find((s) => s.cid === cid && s.training === training);
+      if (added) {
+        open.add(added.id);
+        draw();
+      }
+    }
+  });
+
+  // Ticking: shows at once, then saves
+  $('cp-list').addEventListener('change', (e) => {
+    const t = e.target as HTMLInputElement;
+    if (!t.matches('[data-check]')) return;
+    const li = t.closest<HTMLElement>('.cp-s')!;
+    const s = data.students.find((x) => x.id === Number(li.dataset.id));
+    if (!s) return;
+    if (t.checked) s.checks[t.dataset.check!] = { at: Math.floor(Date.now() / 1000), by: 'You' };
+    else delete s.checks[t.dataset.check!];
+    draw();
+    act({ action: 'check', id: s.id, item: t.dataset.check, on: t.checked });
+  });
+  $('cp-list').addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest('[data-remove]');
+    if (!b) return;
+    const li = b.closest<HTMLElement>('.cp-s')!;
+    const s = data.students.find((x) => x.id === Number(li.dataset.id));
+    if (s && confirm(`Remove ${s.name || `CID ${s.cid}`} (${s.training}) from the list? Their ticks are removed too.`)) act({ action: 'remove', id: s.id });
+  });
+  $('cp-list').addEventListener('toggle', (e) => {
+    const d = e.target as HTMLDetailsElement;
+    const id = Number(d.closest<HTMLElement>('.cp-s')?.dataset.id);
+    d.open ? open.add(id) : open.delete(id);
+  }, true);
+
+  // Filters
+  $('cp-q').addEventListener('input', (e) => {
+    filter.q = (e.target as HTMLInputElement).value;
+    draw();
+  });
+  $('cp-ft').addEventListener('change', (e) => {
+    filter.t = (e.target as HTMLSelectElement).value;
+    draw();
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-st]').forEach((b) =>
+    b.addEventListener('click', () => {
+      filter.st = b.dataset.st!;
+      document.querySelectorAll('[data-st]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      draw();
+    }),
+  );
+
+  // Other mentors' ticks show up within a few seconds
+  const refresh = async () => {
+    if (busy || document.activeElement?.closest('#cp-add')) return;
+    try {
+      const fresh = await api();
+      if (fresh.v !== data.v) {
+        data = fresh;
+        draw();
+      }
+    } catch {}
+  };
+  setInterval(() => document.visibilityState === 'visible' && refresh(), 8000);
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && refresh());
+  api().then((d) => {
+    data = d;
+    draw();
+  });
+</script>
+
+<style>
+  .cp-add {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto;
+    gap: 0.6rem;
+    align-items: end;
+    padding: 1rem;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 16px;
+    box-shadow: var(--shadow-soft);
+  }
+  .cp-add .btn {
+    min-height: 2.45rem;
+  }
+  .cp-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    align-items: center;
+    margin: 1.4rem 0 0.8rem;
+  }
+  .app .cp-tools input[type='search'] {
+    flex: 1 1 12rem;
+    width: auto;
+  }
+  .app .cp-tools select {
+    width: auto;
+  }
+  .seg {
+    display: inline-flex;
+    padding: 3px;
+    gap: 2px;
+    background: var(--paper-2);
+    border-radius: 10px;
+  }
+  .seg button {
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: var(--step--1);
+    font-weight: 500;
+    color: var(--ink-2);
+    padding: 0.35rem 0.8rem;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .seg button[aria-pressed='true'] {
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: var(--shadow-soft);
+  }
+  .cp-edit {
+    margin-left: auto;
+    font-weight: 600;
+  }
+  .cp-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.6rem;
+  }
+  :global(.cp-s) {
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 16px;
+    box-shadow: var(--shadow-soft);
+    overflow: hidden;
+  }
+  /* Ready: the whole card turns green, like a finished section on the course page */
+  :global(.cp-s.ready) {
+    background: var(--ok-bg);
+    border-color: var(--ok-line);
+  }
+  :global(.cp-s summary) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto minmax(7rem, 11rem);
+    gap: 0.8rem;
+    align-items: center;
+    padding: 0.85rem 1rem;
+    cursor: pointer;
+    list-style: none;
+  }
+  :global(.cp-s summary::-webkit-details-marker) {
+    display: none;
+  }
+  @media (hover: hover) {
+    :global(.cp-s summary:hover) {
+      background: var(--hover);
+    }
+  }
+  :global(.cp-ch) {
+    display: inline-flex;
+    color: var(--ink-3);
+    transition: transform 0.2s var(--ease-out);
+  }
+  :global(.cp-s details[open] .cp-ch) {
+    transform: rotate(90deg);
+  }
+  :global(.cp-who) {
+    display: grid;
+    line-height: 1.3;
+    min-width: 0;
+  }
+  :global(.cp-who b) {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  :global(.cp-tag) {
+    padding: 0.1rem 0.55rem;
+    border-radius: 999px;
+    background: var(--magenta-soft);
+    color: var(--magenta-ink);
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  :global(.cp-prog) {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    justify-content: flex-end;
+  }
+  :global(.cp-bar) {
+    flex: 1;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--paper-2);
+    overflow: hidden;
+  }
+  :global(.cp-bar i) {
+    display: block;
+    height: 100%;
+    background: var(--magenta);
+    border-radius: 999px;
+    transition: width 0.3s var(--ease-out);
+  }
+  :global(.cp-n) {
+    white-space: nowrap;
+  }
+  :global(.cp-ready) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-weight: 600;
+    color: var(--ok-ink);
+  }
+  :global(.cp-body) {
+    padding: 0 1rem 1rem 2.8rem;
+  }
+  :global(.cp-g) {
+    margin: 0.8rem 0 0.3rem;
+    font-size: var(--step--1);
+    font-weight: 600;
+    color: var(--ink-2);
+  }
+  :global(.cp-items) {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 2px;
+  }
+  :global(.cp-i label) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.7rem;
+    align-items: start;
+    padding: 0.55rem 0.7rem;
+    border-radius: 10px;
+    cursor: pointer;
+    position: relative;
+  }
+  @media (hover: hover) {
+    :global(.cp-i label:hover) {
+      background: var(--hover);
+    }
+  }
+  :global(.cp-i.on label) {
+    background: var(--ok-bg);
+  }
+  :global(.cp-s.ready .cp-i.on label) {
+    background: transparent;
+  }
+  :global(.cp-i input) {
+    position: absolute;
+    opacity: 0;
+    width: 1.2rem;
+    height: 1.2rem;
+    margin: 0.1rem 0 0;
+  }
+  :global(.cp-box) {
+    display: inline-grid;
+    place-items: center;
+    width: 1.2rem;
+    height: 1.2rem;
+    margin-top: 0.1rem;
+    border: 1.5px solid var(--rule-strong);
+    border-radius: 6px;
+    color: transparent;
+    background: var(--surface);
+    transition: background-color 0.15s, border-color 0.15s;
+  }
+  :global(.cp-i input:checked + .cp-box) {
+    background: var(--ok-strong);
+    border-color: var(--ok-strong);
+    color: #fff;
+  }
+  :global(.cp-i input:focus-visible + .cp-box) {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+  :global(.cp-t) {
+    display: grid;
+    gap: 0.1rem;
+    line-height: 1.45;
+  }
+  :global(.cp-t small) {
+    font-size: 0.75rem;
+    color: var(--ok-ink);
+  }
+  :global(.cp-foot) {
+    margin: 0.9rem 0 0;
+  }
+  :global(.cp-none) {
+    margin: 0.4rem 0 0;
+  }
+  .empty {
+    margin-top: 1rem;
+  }
+  @media (max-width: 640px) {
+    .cp-add {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    :global(.cp-s summary) {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+    }
+    :global(.cp-prog) {
+      grid-column: 2 / -1;
+      justify-content: flex-start;
+    }
+    :global(.cp-body) {
+      padding-left: 1rem;
+    }
+    .cp-edit {
+      margin-left: 0;
+    }
+  }
+</style>

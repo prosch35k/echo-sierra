@@ -40,6 +40,8 @@ if (Astro.request.method === 'POST') {
       d.prepare('UPDATE trainings SET code = ? WHERE code = ?').bind(to, from),
       d.prepare('UPDATE courses SET training = ? WHERE training = ?').bind(to, from),
       d.prepare('UPDATE user_trainings SET code = ? WHERE code = ?').bind(to, from),
+      d.prepare('UPDATE comp_lists SET training = ? WHERE training = ?').bind(to, from),
+      d.prepare('UPDATE comp_students SET training = ? WHERE training = ?').bind(to, from),
     ]);
     return json({ ok: true, code: to });
   }
@@ -58,11 +60,11 @@ if (Astro.request.method === 'POST') {
   if (action === 'delete') {
     const code = String(f.get('code') ?? '');
     const c = await d
-      .prepare('SELECT (SELECT count(*) FROM courses WHERE training = ?1) courses, (SELECT count(*) FROM user_trainings WHERE code = ?1) people')
+      .prepare('SELECT (SELECT count(*) FROM courses WHERE training = ?1) courses, ((SELECT count(*) FROM user_trainings WHERE code = ?1) + (SELECT count(*) FROM comp_students WHERE training = ?1)) people')
       .bind(code)
       .first<{ courses: number; people: number }>();
     if (c && (c.courses || c.people)) return Astro.redirect('/admin/trainings/?inuse=' + encodeURIComponent(code));
-    await d.prepare('DELETE FROM trainings WHERE code = ?').bind(code).run();
+    await d.batch([d.prepare('DELETE FROM trainings WHERE code = ?').bind(code), d.prepare('DELETE FROM comp_lists WHERE training = ?').bind(code)]);
     return Astro.redirect('/admin/trainings/?removed=' + encodeURIComponent(code));
   }
 }

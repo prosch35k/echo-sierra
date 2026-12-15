@@ -1,0 +1,300 @@
+---
+/** Training staff write the competency checklist for each training. */
+import Base from '../../../layouts/Base.astro';
+import '../../../styles/app.css';
+export const prerender = false;
+
+const u = Astro.locals.user;
+if (!u) return Astro.redirect('/login/?next=' + encodeURIComponent(Astro.url.pathname));
+if (u.role !== 'staff') return new Response('Only training staff can edit the checklists.', { status: 403 });
+---
+
+<Base title="Competency checklists · Echo Sierra" user={u}>
+  <div class="app">
+    <header class="page-head wrap narrow">
+      <p class="small"><a href="/admin/competency/">← Student competency</a></p>
+      <h1>Competency checklists</h1>
+      <p class="lede muted">What a student must show before they are ready, for each training. Mentors tick these off on the Student competency page. Put items in groups, and drag to reorder.</p>
+    </header>
+    <section class="section wrap narrow">
+      <div class="ck-pick">
+        <label class="field">
+          Training
+          <select id="ck-t"></select>
+        </label>
+        <p class="small muted" id="ck-info"></p>
+      </div>
+      <div id="ck-groups" class="ck-groups"></div>
+      <button type="button" class="btn btn-small" id="ck-addg">Add group</button>
+      <div class="ck-bar">
+        <p class="small" id="ck-msg" role="status" aria-live="polite"></p>
+        <button type="button" class="btn" id="ck-undo" hidden>Undo changes</button>
+        <button type="button" class="btn btn-primary" id="ck-save" disabled>Save checklist</button>
+      </div>
+    </section>
+  </div>
+</Base>
+
+<script>
+  import Sortable from 'sortablejs';
+  import { ICONS } from '../../../lib/icons';
+  type Item = { id: string; group: string; text: string };
+  type Data = { trainings: { code: string; kind: string; items: number }[]; lists: Record<string, Item[]>; students: { training: string }[] };
+  const $ = (id: string) => document.getElementById(id)!;
+  const esc = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+  let data: Data;
+  let code = new URLSearchParams(location.search).get('t') ?? '';
+  let dirty = false;
+  const sel = $('ck-t') as HTMLSelectElement;
+  const groupsEl = $('ck-groups');
+  const newId = () => 'i' + Math.random().toString(36).slice(2, 10);
+
+  const say = (t: string, bad = false) => {
+    $('ck-msg').textContent = t;
+    $('ck-msg').classList.toggle('bad', bad);
+  };
+  const mark = (on: boolean) => {
+    dirty = on;
+    ($('ck-save') as HTMLButtonElement).disabled = !on;
+    $('ck-undo').hidden = !on;
+    if (on) say('Unsaved changes');
+  };
+
+  const itemRow = (i: Partial<Item>) =>
+    `<li class="ck-i" data-id="${esc(i.id ?? newId())}"><span class="grip" title="Drag to reorder" aria-hidden="true">${ICONS.grip(16)}</span><textarea rows="1" aria-label="Item" placeholder="What the student must show">${esc(i.text ?? '')}</textarea><button type="button" class="icon-btn" data-del-item aria-label="Remove item">${ICONS.trash(16)}</button></li>`;
+  const groupBlock = (name: string, items: Partial<Item>[]) =>
+    `<div class="ck-g"><div class="ck-gh"><span class="grip g-grip" title="Drag to reorder" aria-hidden="true">${ICONS.grip(16)}</span><input type="text" aria-label="Group name" placeholder="Group name (optional)" value="${esc(name)}"><button type="button" class="icon-btn" data-del-group aria-label="Remove group">${ICONS.trash(16)}</button></div><ol class="ck-items">${items.map(itemRow).join('')}</ol><button type="button" class="linkish small" data-add-item>${ICONS.plus(14)} Add item</button></div>`;
+
+  const fit = (t: HTMLTextAreaElement) => {
+    t.style.height = 'auto';
+    t.style.height = t.scrollHeight + 'px';
+  };
+  const wire = () => {
+    groupsEl.querySelectorAll('textarea').forEach((t) => fit(t as HTMLTextAreaElement));
+    groupsEl.querySelectorAll<HTMLElement>('.ck-items').forEach((ol) => {
+      if ((ol as any)._s) return;
+      (ol as any)._s = Sortable.create(ol, { group: 'items', handle: '.grip', forceFallback: true, fallbackTolerance: 3, animation: 150, onEnd: () => mark(true) });
+    });
+  };
+
+  const show = () => {
+    const items = data.lists[code] ?? [];
+    const groups: [string, Item[]][] = [];
+    for (const i of items) {
+      const g = groups.find((x) => x[0] === i.group);
+      g ? g[1].push(i) : groups.push([i.group, [i]]);
+    }
+    if (!groups.length) groups.push(['', [{ id: newId(), group: '', text: '' }]]);
+    groupsEl.innerHTML = groups.map(([g, list]) => groupBlock(g, list)).join('');
+    const n = data.students.filter((s) => s.training === code).length;
+    const t = data.trainings.find((x) => x.code === code);
+    $('ck-info').textContent = `${t?.kind === 'rating' ? 'Rating' : 'Endorsement'} · ${items.length} item${items.length === 1 ? '' : 's'} · ${n} student${n === 1 ? '' : 's'} on the list`;
+    mark(false);
+    say('');
+    wire();
+  };
+
+  const collect = (): Item[] =>
+    [...groupsEl.querySelectorAll<HTMLElement>('.ck-g')].flatMap((g) => {
+      const name = (g.querySelector('.ck-gh input') as HTMLInputElement).value.trim();
+      return [...g.querySelectorAll<HTMLElement>('.ck-i')]
+        .map((li) => ({ id: li.dataset.id!, group: name, text: (li.querySelector('textarea') as HTMLTextAreaElement).value.trim() }))
+        .filter((i) => i.text);
+    });
+
+  groupsEl.addEventListener('input', (e) => {
+    if (e.target instanceof HTMLTextAreaElement) fit(e.target);
+    mark(true);
+  });
+  groupsEl.addEventListener('keydown', (e) => {
+    // Enter in an item adds the next one below it
+    const t = e.target as HTMLElement;
+    if (e.key === 'Enter' && !e.shiftKey && t instanceof HTMLTextAreaElement) {
+      e.preventDefault();
+      const li = t.closest('.ck-i')!;
+      li.insertAdjacentHTML('afterend', itemRow({}));
+      wire();
+      (li.nextElementSibling!.querySelector('textarea') as HTMLTextAreaElement).focus();
+      mark(true);
+    }
+  });
+  groupsEl.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest('button');
+    if (!b) return;
+    if (b.matches('[data-add-item]')) {
+      const ol = b.parentElement!.querySelector('.ck-items')!;
+      ol.insertAdjacentHTML('beforeend', itemRow({}));
+      wire();
+      (ol.lastElementChild!.querySelector('textarea') as HTMLTextAreaElement).focus();
+    } else if (b.matches('[data-del-item]')) b.closest('.ck-i')!.remove();
+    else if (b.matches('[data-del-group]')) {
+      const g = b.closest('.ck-g')!;
+      const n = g.querySelectorAll('.ck-i').length;
+      if (n > 1 && !confirm(`Remove this group and its ${n} items?`)) return;
+      g.remove();
+    } else return;
+    mark(true);
+  });
+  $('ck-addg').addEventListener('click', () => {
+    groupsEl.insertAdjacentHTML('beforeend', groupBlock('', [{}]));
+    wire();
+    (groupsEl.lastElementChild!.querySelector('.ck-gh input') as HTMLInputElement).focus();
+    mark(true);
+  });
+  Sortable.create(groupsEl, { handle: '.g-grip', forceFallback: true, fallbackTolerance: 3, animation: 150, onEnd: () => mark(true) });
+
+  $('ck-undo').addEventListener('click', show);
+  sel.addEventListener('change', () => {
+    if (dirty && !confirm('Leave without saving your changes?')) return void (sel.value = code);
+    code = sel.value;
+    history.replaceState(null, '', `?t=${encodeURIComponent(code)}`);
+    show();
+  });
+  $('ck-save').addEventListener('click', async () => {
+    const items = collect();
+    const before = new Set((data.lists[code] ?? []).map((i) => i.id));
+    const gone = [...before].filter((id) => !items.some((i) => i.id === id)).length;
+    const n = data.students.filter((s) => s.training === code).length;
+    if (gone && n && !confirm(`You removed ${gone} item${gone === 1 ? '' : 's'}. Ticks for ${gone === 1 ? 'it' : 'them'} will be removed from ${n} student${n === 1 ? '' : 's'}. Save anyway?`)) return;
+    ($('ck-save') as HTMLButtonElement).disabled = true;
+    try {
+      const r = await fetch('/api/admin/competency', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'save-list', training: code, items }) });
+      if (!r.ok) throw new Error((await r.text()) || 'Could not save');
+      data = await r.json();
+      fillSelect();
+      show();
+      say('Saved.');
+    } catch (e) {
+      ($('ck-save') as HTMLButtonElement).disabled = false;
+      say((e as Error).message, true);
+    }
+  });
+  addEventListener('beforeunload', (e) => {
+    if (dirty) e.preventDefault();
+  });
+
+  const fillSelect = () => {
+    const opt = (t: Data['trainings'][number]) => `<option value="${esc(t.code)}">${esc(t.code)}${t.items ? ` (${t.items})` : ' (empty)'}</option>`;
+    const r = data.trainings.filter((t) => t.kind === 'rating');
+    const en = data.trainings.filter((t) => t.kind !== 'rating');
+    sel.innerHTML = `${r.length ? `<optgroup label="Ratings">${r.map(opt).join('')}</optgroup>` : ''}${en.length ? `<optgroup label="Endorsements">${en.map(opt).join('')}</optgroup>` : ''}`;
+    sel.value = code;
+  };
+  fetch('/api/admin/competency')
+    .then((r) => r.json())
+    .then((d: Data) => {
+      data = d;
+      fillSelect();
+      if (!d.trainings.some((t) => t.code === code)) code = d.trainings[0]?.code ?? '';
+      sel.value = code;
+      show();
+    });
+</script>
+
+<style>
+  .ck-pick {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1rem;
+    align-items: end;
+    margin-bottom: 1.2rem;
+  }
+  .ck-pick .field {
+    min-width: 14rem;
+  }
+  .ck-pick p {
+    margin: 0 0 0.6rem;
+  }
+  .ck-groups {
+    display: grid;
+    gap: 0.8rem;
+    margin-bottom: 0.8rem;
+  }
+  :global(.ck-g) {
+    padding: 0.8rem;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 16px;
+    box-shadow: var(--shadow-soft);
+  }
+  :global(.ck-gh),
+  :global(.ck-i) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 0.5rem;
+    align-items: start;
+  }
+  :global(.ck-gh input) {
+    font-weight: 600;
+  }
+  :global(.ck-items) {
+    list-style: none;
+    margin: 0.5rem 0 0.4rem;
+    padding: 0 0 0 1.4rem;
+    display: grid;
+    gap: 0.4rem;
+    min-height: 1rem;
+  }
+  :global(.ck-i textarea) {
+    resize: none;
+    overflow: hidden;
+    min-height: 2.45rem;
+    line-height: 1.45;
+  }
+  :global(.ck-g .grip) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.45rem;
+    color: var(--ink-3);
+    cursor: grab;
+    touch-action: none;
+  }
+  :global(.ck-g .icon-btn) {
+    display: inline-grid;
+    place-items: center;
+    width: 2.45rem;
+    height: 2.45rem;
+    border: 0;
+    border-radius: 10px;
+    background: none;
+    color: var(--ink-3);
+    cursor: pointer;
+  }
+  :global(.ck-g .icon-btn:hover) {
+    background: var(--hover);
+    color: var(--bad-ink);
+  }
+  :global(.ck-g [data-add-item]) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    margin-left: 1.4rem;
+  }
+  .ck-bar {
+    position: sticky;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.6rem;
+    margin-top: 1.4rem;
+    padding: 0.8rem 0;
+    background: var(--paper);
+    border-top: 1px solid var(--rule);
+  }
+  .ck-bar [hidden] {
+    display: none;
+  }
+  .ck-bar p {
+    margin: 0 auto 0 0;
+    color: var(--ink-2);
+  }
+  .ck-bar p:global(.bad) {
+    color: var(--bad-ink);
+  }
+  @media (max-width: 640px) {
+    :global(.ck-items) {
+      padding-left: 0;
+    }
+  }
+</style>

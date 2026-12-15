@@ -59,6 +59,18 @@ export async function exportData(cid: number) {
       place: r.place,
       note: r.note,
     })),
+    competency: await Promise.all(
+      (await all('SELECT id, training, created_at FROM comp_students WHERE cid = ?')).map(async (r: any) => {
+        const items = parse(((await d.prepare('SELECT items FROM comp_lists WHERE training = ?').bind(r.training).first<{ items: string }>())?.items) ?? '[]') as { id: string; text: string }[];
+        const ticks = (await d.prepare('SELECT item, at FROM comp_checks WHERE student_id = ?').bind(r.id).all<{ item: string; at: number }>()).results;
+        return {
+          training: r.training,
+          added_at: iso(r.created_at),
+          shown: ticks.map((t) => ({ item: items.find((i) => i.id === t.item)?.text ?? t.item, ticked_at: iso(t.at) })),
+          still_to_show: items.filter((i) => !ticks.some((t) => t.item === i.id)).map((i) => i.text),
+        };
+      }),
+    ),
     notifications: (await all('SELECT text, link, created_at FROM notifications WHERE cid = ? ORDER BY created_at')).map((r: any) => ({
       ...r,
       created_at: iso(r.created_at),
@@ -90,6 +102,8 @@ export async function deletePerson(cid: number) {
     d.prepare('DELETE FROM booking_sessions WHERE mentor = ?').bind(cid),
     d.prepare('DELETE FROM notifications WHERE cid = ?').bind(cid),
     d.prepare('DELETE FROM user_trainings WHERE cid = ?').bind(cid),
+    d.prepare('DELETE FROM comp_checks WHERE student_id IN (SELECT id FROM comp_students WHERE cid = ?)').bind(cid),
+    d.prepare('DELETE FROM comp_students WHERE cid = ?').bind(cid),
     // Their name comes off work they did for others
     d.prepare('UPDATE test_attempts SET marked_by = NULL WHERE marked_by = ?').bind(cid),
     d.prepare('UPDATE revisions SET cid = NULL WHERE cid = ?').bind(cid),
@@ -99,6 +113,9 @@ export async function deletePerson(cid: number) {
     d.prepare('UPDATE staff_todos SET assignee = NULL WHERE assignee = ?').bind(cid),
     d.prepare('UPDATE staff_todos SET done_by = 0 WHERE done_by = ?').bind(cid),
     d.prepare('UPDATE staff_todos SET created_by = 0 WHERE created_by = ?').bind(cid),
+    d.prepare('UPDATE comp_students SET added_by = 0 WHERE added_by = ?').bind(cid),
+    d.prepare('UPDATE comp_checks SET by_cid = 0 WHERE by_cid = ?').bind(cid),
+    d.prepare('UPDATE comp_lists SET updated_by = NULL WHERE updated_by = ?').bind(cid),
     d.prepare('DELETE FROM users WHERE cid = ?').bind(cid),
   ]);
 }
@@ -122,6 +139,12 @@ export async function purgeOld() {
     .bind(t - INACTIVE_DAYS * 86400, t - INACTIVE_DAYS * 86400, ...admins)
     .all<{ cid: number }>();
   for (const r of results) if (!(await cantDelete(r.cid))) await deletePerson(r.cid);
+  // Competency records for people who never logged in, untouched for as long
+  const stale = t - INACTIVE_DAYS * 86400;
+  await d.batch([
+    d.prepare('DELETE FROM comp_checks WHERE student_id IN (SELECT id FROM comp_students WHERE updated_at < ? AND cid NOT IN (SELECT cid FROM users))').bind(stale),
+    d.prepare('DELETE FROM comp_students WHERE updated_at < ? AND cid NOT IN (SELECT cid FROM users)').bind(stale),
+  ]);
   await d.batch([
     d.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(t),
     d.prepare('DELETE FROM oauth_states WHERE created_at < ?').bind(t - 600),
