@@ -98,7 +98,7 @@ const firstNeeded = locked.length ? all.find((l) => l.title === locked[0]) : nul
             {done ? <Fragment set:html={`${ICONS.check(16)} Done`} /> : 'Done when you pass the test'}
           </p>
         ) : (
-          <button type="button" class={`btn btn-small ${done ? 'btn-quiet' : 'btn-primary'}`} id="done" data-done={done ? '1' : '0'} data-lesson={lesson.id} title="Click again to undo">
+          <button type="button" class={`btn btn-small ${done ? 'btn-quiet is-done' : 'btn-primary'}`} id="done" data-done={done ? '1' : '0'} data-lesson={lesson.id} title="Click again to undo">
             <Fragment set:html={done ? `${ICONS.check(16)} Done` : 'Mark lesson as done'} />
           </button>
         )}
@@ -254,19 +254,41 @@ const firstNeeded = locked.length ? all.find((l) => l.title === locked[0]) : nul
   }
 
   const btn = document.getElementById('done') as HTMLButtonElement | null;
-  btn?.addEventListener('click', async () => {
-    if (!btn) return;
-    const done = btn.dataset.done !== '1';
-    btn.disabled = true;
-    try {
-      await post('/api/learn/complete', { lesson: Number(btn.dataset.lesson), done });
-      btn.dataset.done = done ? '1' : '0';
-      btn.innerHTML = done ? `${ICONS.check(16)} Done` : 'Mark lesson as done';
-      btn.classList.toggle('btn-primary', !done);
-      btn.classList.toggle('btn-quiet', done);
-    } finally {
-      btn.disabled = false;
+  // Changes show at once; the server is told in the background. Quick repeated clicks send only the last state.
+  const paint = (b: HTMLButtonElement, done: boolean, animate: boolean) => {
+    b.dataset.done = done ? '1' : '0';
+    b.innerHTML = done ? `${ICONS.check(16)} Done` : 'Mark lesson as done';
+    b.classList.toggle('btn-primary', !done);
+    b.classList.toggle('btn-quiet', done);
+    b.classList.toggle('is-done', done);
+    if (animate) {
+      b.classList.remove('pop');
+      void b.offsetWidth; // restart the animation
+      b.classList.add('pop');
     }
+  };
+  let saved = btn?.dataset.done === '1';
+  let sending = false;
+  const sync = async (b: HTMLButtonElement) => {
+    if (sending) return;
+    sending = true;
+    try {
+      while (saved !== (b.dataset.done === '1')) {
+        const want = b.dataset.done === '1';
+        await post('/api/learn/complete', { lesson: Number(b.dataset.lesson), done: want });
+        saved = want;
+      }
+    } catch {
+      paint(b, saved, false);
+      b.title = 'Couldn’t save. Check your connection and try again.';
+    } finally {
+      sending = false;
+    }
+  };
+  btn?.addEventListener('click', () => {
+    if (!btn) return;
+    paint(btn, btn.dataset.done !== '1', true);
+    sync(btn);
   });
 </script>
 
@@ -299,6 +321,33 @@ const firstNeeded = locked.length ? all.find((l) => l.title === locked[0]) : nul
   }
   #done {
     gap: 0.4rem;
+  }
+  #done.is-done {
+    background: var(--ok-bg);
+    border-color: var(--ok-line);
+    color: var(--ok-ink);
+  }
+  #done.pop {
+    animation: done-pop 0.35s var(--ease-out);
+  }
+  #done.pop.is-done :global(svg) {
+    animation: done-tick 0.4s var(--ease-out) both;
+  }
+  @keyframes done-pop {
+    0% { transform: scale(0.94); }
+    55% { transform: scale(1.05); }
+    100% { transform: scale(1); }
+  }
+  @keyframes done-tick {
+    0% { transform: scale(0) rotate(-30deg); opacity: 0; }
+    70% { transform: scale(1.25) rotate(0); opacity: 1; }
+    100% { transform: scale(1); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #done.pop,
+    #done.pop.is-done :global(svg) {
+      animation: none;
+    }
   }
   .draftbar {
     background: var(--warn-bg);
