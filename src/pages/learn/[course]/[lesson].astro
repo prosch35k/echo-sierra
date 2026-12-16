@@ -397,11 +397,12 @@ const firstNeeded = locked.length ? all.find((l) => l.title === locked[0]) : nul
   }
   /* The done button has a row of its own; Previous and Next sit on the row below and never move */
   .visit-note {
-    margin: 0.4rem 0 0;
-    text-align: center;
+    margin: 0;
   }
   .done-row {
     display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
     min-height: 2.75rem;
     align-items: center;
     margin-bottom: 1.2rem;
