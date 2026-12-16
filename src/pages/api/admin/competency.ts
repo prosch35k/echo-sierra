@@ -13,7 +13,7 @@ export const prerender = false;
  */
 const mentorOnly = (u: App.Locals['user']) => {
   const x = need(u);
-  if (x.role === 'student') throw Object.assign(new Error('Only mentors and training staff can use this.'), { status: 403 });
+  if (x.role === 'student' || x.role === 'visiting') throw Object.assign(new Error('Only mentors and training staff can use this.'), { status: 403 });
   return x;
 };
 const bad = (msg: string, status = 400) => Object.assign(new Error(msg), { status });

@@ -46,7 +46,7 @@ export async function loadQuiz(u: User, lessonId: number, blockId: string, draft
   const useDraft = draft && u.role === 'staff';
   if (!row || !canRead(u, row.training) || (!useDraft && row.published_blocks === null)) throw err('Lesson not found.', 404);
   if (u.role !== 'staff' && (await lessonHidden(lessonId))) throw err('Lesson not found.', 404);
-  if (u.role === 'student' && (await lockedFor(u.cid, lessonId)).length) throw err('This lesson is not open yet.', 403);
+  if ((u.role === 'student' || u.role === 'visiting') && (await lockedFor(u.cid, lessonId)).length) throw err('This lesson is not open yet.', 403);
   const quiz = parseBlocks(useDraft ? row.blocks : row.published_blocks).find((b) => b.id === blockId && b.type === 'quiz') as QuizBlock | undefined;
   if (!quiz) throw err('This quiz has changed. Reload the page.', 404);
   return { quiz, draft: useDraft, lesson: row };
@@ -115,7 +115,7 @@ export async function finish(a: AttemptRow, answers: Answer[] | undefined, pass:
       .prepare("SELECT coalesce(nullif(u.name, ''), 'CID ' || u.cid) AS name, l.title FROM users u, lessons l WHERE u.cid = ? AND l.id = ?")
       .bind(a.cid, a.lesson_id)
       .first<{ name: string; title: string }>();
-    const { results: staff } = await db().prepare("SELECT cid FROM users WHERE role = 'staff'").all<{ cid: number }>();
+    const { results: staff } = await db().prepare("SELECT cid FROM users WHERE role = 'staff' OR role_ext = 'examiner'").all<{ cid: number }>();
     await notify(staff.map((s) => ({ cid: s.cid, text: `${info?.name ?? 'A student'} handed in ${info?.title ?? 'a test'}. It needs marking.`, link: markingLink(a.id) })));
   }
 }
@@ -129,7 +129,11 @@ export const reached = (score: number, total: number, pass: number) => (total ? 
 /** A passed test marks its lesson as done. A test that's marked again and no longer passes un-marks it. */
 export async function syncDone(cid: number, lessonId: number, ok: boolean) {
   if (ok) await db().prepare('INSERT OR IGNORE INTO progress (cid, lesson_id, completed_at) VALUES (?, ?, ?)').bind(cid, lessonId, now()).run();
-  else if (!(await db().prepare("SELECT 1 FROM test_attempts WHERE cid = ? AND lesson_id = ? AND passed = 1 AND preview = 0").bind(cid, lessonId).first()))
+  // A failed test takes the lesson back off as done, except for visiting controllers, who may mark it done without the test
+  else if (
+    !(await db().prepare("SELECT 1 FROM test_attempts WHERE cid = ? AND lesson_id = ? AND passed = 1 AND preview = 0").bind(cid, lessonId).first()) &&
+    !(await db().prepare("SELECT 1 FROM users WHERE cid = ? AND role_ext = 'visiting'").bind(cid).first())
+  )
     await db().prepare('DELETE FROM progress WHERE cid = ? AND lesson_id = ?').bind(cid, lessonId).run();
 }
 
@@ -206,4 +210,4 @@ export function attemptView(a: AttemptRow, opts: { reveal: boolean; marker?: boo
 }
 
 /** Marking tests is for training staff only. */
-export const markerOk = (u: User) => u.role === 'staff';
+export const markerOk = (u: User) => u.role === 'staff' || u.role === 'examiner';

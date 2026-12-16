@@ -17,8 +17,8 @@ export const POST: APIRoute = ({ request, locals }) =>
       .first<{ training: string; blocks: string }>();
     if (!row || !canRead(u, row.training) || (u.role !== 'staff' && (await lessonHidden(Number(lesson))))) throw new Error('Lesson not found.');
     // Lessons with a test are marked done by passing the test, not by hand.
-    if (parseBlocks(row.blocks).some((b) => b.type === 'quiz' && (b as any).mode === 'test')) throw new Error('This lesson is done when you pass its test.');
-    if (done && u.role === 'student' && (await lockedFor(u.cid, Number(lesson))).length) throw new Error('This lesson is not open yet.');
+    if (u.role !== 'visiting' && parseBlocks(row.blocks).some((b) => b.type === 'quiz' && (b as any).mode === 'test')) throw new Error('This lesson is done when you pass its test.');
+    if (done && (u.role === 'student' || u.role === 'visiting') && (await lockedFor(u.cid, Number(lesson))).length) throw new Error('This lesson is not open yet.');
     if (done) await db().prepare('INSERT OR REPLACE INTO progress (cid, lesson_id, completed_at) VALUES (?, ?, ?)').bind(u.cid, Number(lesson), now()).run();
     else await db().prepare('DELETE FROM progress WHERE cid = ? AND lesson_id = ?').bind(u.cid, Number(lesson)).run();
     return json({ ok: true });

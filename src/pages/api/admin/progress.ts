@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { db } from '../../../server/db';
-import { splitTrainings, TRAININGS_SQL, type User } from '../../../server/auth';
+import { ROLE_SQL, splitTrainings, TRAININGS_SQL, type User } from '../../../server/auth';
 import { coursesFor, outline } from '../../../server/courses';
 import { handle, json, need } from '../../../server/http';
 export const prerender = false;
@@ -15,12 +15,12 @@ export const GET: APIRoute = ({ url, locals }) =>
     if (me.role !== 'staff') throw Object.assign(new Error('Only training staff can see this.'), { status: 403 });
     const cid = Number(url.searchParams.get('cid'));
     const row = await db()
-      .prepare(`SELECT u.cid, u.name, u.rating, u.role, ${TRAININGS_SQL} AS trainings FROM users u WHERE u.cid = ?`)
+      .prepare(`SELECT u.cid, u.name, u.rating, ${ROLE_SQL()} AS role, ${TRAININGS_SQL} AS trainings FROM users u WHERE u.cid = ?`)
       .bind(cid)
       .first<Omit<User, 'trainings'> & { trainings: string | null }>();
     if (!row) throw Object.assign(new Error('No such person.'), { status: 404 });
     // Their own view of the courses: what a student sees, hidden lessons left out.
-    const who: User = { ...row, role: row.role === 'staff' ? 'mentor' : row.role, trainings: splitTrainings(row.trainings) };
+    const who: User = { ...row, role: row.role === 'staff' || row.role === 'examiner' ? 'mentor' : row.role, trainings: splitTrainings(row.trainings) };
     const courses = await coursesFor(who);
     const out = await Promise.all(
       courses.map(async (c) => {

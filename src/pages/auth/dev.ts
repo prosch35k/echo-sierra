@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { keyOk, testLoginOn } from '../../server/testlogin';
-import { signIn } from '../../server/auth';
+import { signIn, baseRole, extRole, ROLES, type Role } from '../../server/auth';
 import { db, now } from '../../server/db';
 import { safeNext } from '../../server/vatsim';
 export const prerender = false;
@@ -23,15 +23,15 @@ export const POST: APIRoute = async ({ request, url, cookies, redirect }) => {
   }
   const cid = Number(f.get('cid'));
   const name = String(f.get('name') || `Test user ${cid}`);
-  const role = ['student', 'mentor', 'staff'].includes(String(f.get('role'))) ? String(f.get('role')) : 'student';
+  const role = (ROLES as string[]).includes(String(f.get('role'))) ? (String(f.get('role')) as Role) : 'student';
   const training = String(f.get('training') || '') || null;
   if (!cid) return redirect('/login/');
   await signIn(cookies, url.protocol === 'https:', { cid, name, rating: String(f.get('rating') || 'OBS') });
   // Adds the preset training; ones given on the Access page stay.
   const d = db();
   await d.batch([
-    d.prepare('UPDATE users SET role = ? WHERE cid = ?').bind(role, cid),
-    ...(training && role !== 'staff' ? [d.prepare('INSERT OR IGNORE INTO user_trainings (cid, code) VALUES (?, ?)').bind(cid, training)] : []),
+    d.prepare('UPDATE users SET role = ?, role_ext = ? WHERE cid = ?').bind(baseRole(role), extRole(role), cid),
+    ...(training && role !== 'staff' && role !== 'examiner' ? [d.prepare('INSERT OR IGNORE INTO user_trainings (cid, code) VALUES (?, ?)').bind(cid, training)] : []),
   ]);
   return redirect(safeNext(String(f.get('next') || '')));
 };

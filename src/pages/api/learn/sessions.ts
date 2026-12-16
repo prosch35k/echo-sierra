@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
 import { lessonHidden, lockedFor } from '../../../server/courses';
 import { db, now } from '../../../server/db';
-import { canRead, canSeeAll, TRAININGS_SQL, type User } from '../../../server/auth';
+import { canRead, canBook, canSeeAll, TRAININGS_SQL, type User } from '../../../server/auth';
 import { parseBlocks } from '../../../server/blocks';
 import { body, handle, json, need } from '../../../server/http';
 import { notify, when } from '../../../server/notify';
@@ -19,13 +19,13 @@ async function checkBlock(u: User, lesson: number, block: string) {
     .bind(lesson)
     .first<{ blocks: string; published_blocks: string | null; training: string }>();
   if (!row || !canRead(u, row.training) || (u.role !== 'staff' && (await lessonHidden(lesson)))) throw Object.assign(new Error('Lesson not found.'), { status: 404 });
-  if (u.role === 'student' && (await lockedFor(u.cid, lesson)).length) throw Object.assign(new Error('This lesson is not open yet.'), { status: 403 });
+  if ((u.role === 'student' || u.role === 'visiting') && (await lockedFor(u.cid, lesson)).length) throw Object.assign(new Error('This lesson is not open yet.'), { status: 403 });
   const blocks = [...parseBlocks(row.published_blocks), ...(canSeeAll(u) ? parseBlocks(row.blocks) : [])];
   if (!blocks.some((b) => b.id === block && b.type === 'booking')) throw Object.assign(new Error('This calendar no longer exists. Reload the page.'), { status: 404 });
 }
 
 async function list(u: User, lesson: number, block: string) {
-  const mentorView = canSeeAll(u);
+  const mentorView = canBook(u);
   const { results } = await db()
     .prepare(
       `SELECT s.id, s.mentor, coalesce(m.name, 'CID ' || s.mentor) AS mentor_name, s.start_at, s.end_at, s.place, s.seats, s.note,
@@ -107,7 +107,7 @@ export const POST: APIRoute = ({ request, locals }) =>
 
     switch (b.action) {
       case 'add': {
-        if (!canSeeAll(u)) throw Object.assign(new Error('Only mentors and training staff can add sessions.'), { status: 403 });
+        if (!canBook(u)) throw Object.assign(new Error('Only mentors and staff can add sessions.'), { status: 403 });
         const start = Math.floor(Number(b.start));
         const end = Math.floor(Number(b.end));
         if (!start || !end || end <= start) throw new Error('The end time must be after the start time.');
@@ -166,7 +166,7 @@ export const POST: APIRoute = ({ request, locals }) =>
       case 'cancel': {
         const s = await session();
         // Students can't drop out at the last minute: within 24 hours they have to contact the mentor.
-        if (s.start_at - t < 24 * 3600 && !canSeeAll(u)) throw new Error('Less than 24 hours to go: you can no longer cancel here. Contact your mentor.');
+        if (s.start_at - t < 24 * 3600 && !canBook(u)) throw new Error('Less than 24 hours to go: you can no longer cancel here. Contact your mentor.');
         const r = await d.prepare('DELETE FROM booking_signups WHERE session_id = ? AND cid = ?').bind(s.id, u.cid).run();
         if (r.meta.changes) await notify([{ cid: s.mentor, text: `${u.name} cancelled their place on your session ${what(s)}.`, link: link(s) }]);
         break;

@@ -20,7 +20,10 @@ const testUsers = [
   { cid: 1500101, name: 'Karin Ek', role: 'mentor', training: '' },
   { cid: 1600420, name: 'Alex Nyström', role: 'student', training: 'S1' },
   { cid: 1600311, name: 'Sara Holm', role: 'student', training: 'S2' },
+  { cid: 1600777, name: 'Lisa Berg', role: 'visiting', training: 'S1' },
+  { cid: 1500222, name: 'Erik Lund', role: 'examiner', training: '' },
 ];
+import { ROLE_LABEL, type Role } from '../server/auth';
 ---
 
 <Base title="Log in · Echo Sierra">
@@ -60,7 +63,7 @@ const testUsers = [
                   <button class="tu" type="submit">
                     <b>{u.name}</b>
                     <span class="data muted">
-                      {u.cid} · {u.role}
+                      {u.cid} · {ROLE_LABEL[u.role as Role]}
                       {u.training && ` · ${u.training}`}
                     </span>
                   </button>
@@ -78,7 +81,9 @@ const testUsers = [
                   Role
                   <select name="role">
                     <option value="student">Student</option>
+                    <option value="visiting">Visiting</option>
                     <option value="mentor">Mentor</option>
+                    <option value="examiner">Staff</option>
                     <option value="staff">Training staff</option>
                   </select>
                 </label>

@@ -296,6 +296,9 @@ const MIGRATIONS: string[] = [
   ALTER TABLE comp_checks_new RENAME TO comp_checks;
   CREATE INDEX comp_students_mentor ON comp_students (added_by)
   `,
+  // 17: two more roles. The role column only allows student, mentor and staff, and rebuilding the users table
+  // would cascade-delete everyone's progress, so the new roles live here: 'visiting' (role student) and 'examiner' (role mentor).
+  `ALTER TABLE users ADD COLUMN role_ext TEXT`,
 ];
 
 let ready: Promise<void> | null = null;

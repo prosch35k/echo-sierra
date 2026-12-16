@@ -51,7 +51,7 @@ const years = Math.round(INACTIVE_DAYS / 365);
                 <div class="dz">
                   <p class="small">
                     This deletes your account, your progress, your test answers and results, your bookings and your notifications. It can’t be undone.{' '}
-                    {u.role !== 'student' && 'Work you did as staff or mentor, such as lesson edits and marks, stays but no longer shows your name. '}
+                    {u.role !== 'student' && u.role !== 'visiting' && 'Work you did as staff or mentor, such as lesson edits and marks, stays but no longer shows your name. '}
                     If you log in again later, you start with a new, empty account.
                   </p>
                   {del === 'confirm' && <p class="notice error small" role="alert">The CID you typed didn’t match. Nothing was deleted.</p>}
@@ -98,7 +98,7 @@ const years = Math.round(INACTIVE_DAYS / 365);
       </p>
       <h3>From using the site</h3>
       <ul>
-        <li><b>Account:</b> when you first and last logged in, your role (student, mentor or training staff) and the trainings training staff have given you.</li>
+        <li><b>Account:</b> when you first and last logged in, your role (student, visiting, mentor, staff or training staff) and the trainings training staff have given you.</li>
         <li><b>Progress:</b> which lessons you have completed, and when.</li>
         <li><b>Quizzes and tests:</b> the questions you got, your answers, your score, whether you passed, and marks and comments from the mentor who marked it.</li>
         <li><b>Bookings:</b> practice sessions you signed up for, and for mentors, the sessions you offered.</li>
@@ -124,6 +124,7 @@ const years = Math.round(INACTIVE_DAYS / 365);
       <ul>
         <li><b>You</b> see your own details, progress and results.</li>
         <li><b>Mentors</b> see the name and CID of anyone booked on their practice sessions, and the competency checklists of the students they added themselves.</li>
+        <li><b>Staff</b> see the courses and mark tests, so they see the answers and results of tests they mark.</li>
         <li><b>Training staff</b> see everyone’s progress, results and trainings, and mark tests, so they can run the training.</li>
         <li>Other students can’t see your data. When you offer practice sessions as a mentor, students see your name on them.</li>
       </ul>

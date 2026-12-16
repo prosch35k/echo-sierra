@@ -14,7 +14,7 @@ export const prerender = false;
 export const POST: APIRoute = ({ request, locals }) =>
   handle(async () => {
     const u = need(locals.user);
-    if (!markerOk(u)) throw Object.assign(new Error('Only training staff can mark tests.'), { status: 403 });
+    if (!markerOk(u)) throw Object.assign(new Error('Only staff can mark tests.'), { status: 403 });
     const b = await body<{ action: 'mark' | 'grant'; attempt: number; marks?: unknown[]; comments?: unknown[] }>(request);
     const d = db();
     const a = await d.prepare('SELECT * FROM test_attempts WHERE id = ?').bind(Number(b.attempt)).first<AttemptRow>();

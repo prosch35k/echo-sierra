@@ -2,7 +2,7 @@
 import Base from '../../layouts/Base.astro';
 import '../../styles/app.css';
 import { db } from '../../server/db';
-import { adminCids, ROLE_LABEL, splitTrainings, TRAININGS_SQL, type Role, type User } from '../../server/auth';
+import { adminCids, baseRole, extRole, ROLE_LABEL, ROLE_SQL, ROLES, splitTrainings, TRAININGS_SQL, type Role, type User } from '../../server/auth';
 import { ICONS } from '../../lib/icons';
 import { trainings } from '../../server/trainings';
 import { fmtDate } from '../../server/courses';
@@ -26,27 +26,30 @@ if (Astro.request.method === 'POST') {
     // and the role and trainings set here are kept.
     const role = String(f.get('role') ?? 'student') as Role;
     if (!Number.isInteger(cid) || cid < 100000 || cid > 99999999) err = 'That doesn’t look like a VATSIM CID.';
-    else if (!['student', 'mentor', 'staff'].includes(role)) err = 'Unknown role.';
+    else if (!ROLES.includes(role)) err = 'Unknown role.';
     else if (await d.prepare('SELECT 1 FROM users WHERE cid = ?').bind(cid).first()) return Astro.redirect(`${Astro.url.pathname}#p${cid}`);
     else {
-      await d.prepare("INSERT INTO users (cid, name, rating, role, created_at, last_seen) VALUES (?, '', '', ?, ?, 0)").bind(cid, role, Math.floor(Date.now() / 1000)).run();
+      await d
+        .prepare("INSERT INTO users (cid, name, rating, role, role_ext, created_at, last_seen) VALUES (?, '', '', ?, ?, ?, 0)")
+        .bind(cid, baseRole(role), extRole(role), Math.floor(Date.now() / 1000))
+        .run();
       return Astro.redirect(`${Astro.url.pathname}#p${cid}`);
     }
   } else if (action === 'role') {
     const role = String(f.get('role')) as Role;
-    if (!['student', 'mentor', 'staff'].includes(role)) err = 'Unknown role.';
+    if (!ROLES.includes(role)) err = 'Unknown role.';
     else if (cid === u.cid && role !== 'staff') err = 'You can’t remove your own staff role. Ask another staff member.';
     else if (adminCids().includes(cid) && role !== 'staff') err = 'This person is set as staff in the site settings (ADMIN_CIDS).';
     else
-      // Training staff see every course, so they don't have trainings.
+      // Training staff and staff see every course, so they don't have trainings.
       await d.batch([
-        d.prepare('UPDATE users SET role = ? WHERE cid = ?').bind(role, cid),
-        ...(role === 'staff' ? [d.prepare('DELETE FROM user_trainings WHERE cid = ?').bind(cid)] : []),
+        d.prepare('UPDATE users SET role = ?, role_ext = ? WHERE cid = ?').bind(baseRole(role), extRole(role), cid),
+        ...(role === 'staff' || role === 'examiner' ? [d.prepare('DELETE FROM user_trainings WHERE cid = ?').bind(cid)] : []),
       ]);
   } else if (action === 'add-training') {
     const code = String(f.get('code') ?? '');
     if (!TRAININGS.includes(code)) err = 'Unknown training.';
-    else await d.prepare("INSERT OR IGNORE INTO user_trainings (cid, code) SELECT cid, ? FROM users WHERE cid = ? AND role <> 'staff'").bind(code, cid).run();
+    else await d.prepare("INSERT OR IGNORE INTO user_trainings (cid, code) SELECT cid, ? FROM users WHERE cid = ? AND role <> 'staff' AND coalesce(role_ext, '') <> 'examiner'").bind(code, cid).run();
   } else if (action === 'delete-person') {
     // A person asked to have their data deleted (for example by email).
     if (cid === u.cid) err = 'To delete your own account, use Personal details.';
@@ -66,9 +69,9 @@ const q = (Astro.url.searchParams.get('q') ?? '').trim();
 const filter = Astro.url.searchParams.get('role') ?? '';
 const { results: rows } = await db()
   .prepare(
-    `SELECT u.cid, u.name, u.rating, u.role, u.last_seen, ${TRAININGS_SQL} AS trainings FROM users u
-     WHERE (?1 = '' OR u.name LIKE '%' || ?1 || '%' OR CAST(u.cid AS TEXT) LIKE ?1 || '%') AND (?2 = '' OR u.role = ?2)
-     ORDER BY CASE u.role WHEN 'staff' THEN 0 WHEN 'mentor' THEN 1 ELSE 2 END, u.name LIMIT 500`,
+    `SELECT u.cid, u.name, u.rating, ${ROLE_SQL()} AS role, u.last_seen, ${TRAININGS_SQL} AS trainings FROM users u
+     WHERE (?1 = '' OR u.name LIKE '%' || ?1 || '%' OR CAST(u.cid AS TEXT) LIKE ?1 || '%') AND (?2 = '' OR ${ROLE_SQL()} = ?2)
+     ORDER BY CASE ${ROLE_SQL()} WHEN 'staff' THEN 0 WHEN 'examiner' THEN 1 WHEN 'mentor' THEN 2 WHEN 'visiting' THEN 3 ELSE 4 END, u.name LIMIT 500`,
   )
   .bind(q, filter)
   .all<Omit<User, 'trainings'> & { last_seen: number; trainings: string | null }>();
@@ -80,7 +83,7 @@ const people = rows.map((r) => ({ ...r, trainings: splitTrainings(r.trainings), 
     <header class="page-head wrap">
       <h1>Access</h1>
       <p class="lede muted">
-        Everyone who has logged in, and anyone you've added by CID. Give students the trainings they're in with the + button: they can read the courses for each one.
+        Everyone who has logged in, and anyone you've added by CID. Give students and mentors their trainings with the + button: they can read the courses for each one.
       </p>
     </header>
     <section class="section wrap">
@@ -93,7 +96,7 @@ const people = rows.map((r) => ({ ...r, trainings: splitTrainings(r.trainings), 
           Role
           <select name="role">
             <option value="">Everyone</option>
-            {(['student', 'mentor', 'staff'] as Role[]).map((r) => <option value={r} selected={filter === r}>{ROLE_LABEL[r]}</option>)}
+            {ROLES.map((r) => <option value={r} selected={filter === r}>{ROLE_LABEL[r]}</option>)}
           </select>
         </label>
         <button class="btn btn-quiet btn-small" type="submit">Filter</button>
@@ -106,7 +109,7 @@ const people = rows.map((r) => ({ ...r, trainings: splitTrainings(r.trainings), 
           <label class="field">
             Role
             <select name="role">
-              {(['student', 'mentor', 'staff'] as Role[]).map((r) => <option value={r}>{ROLE_LABEL[r]}</option>)}
+              {ROLES.map((r) => <option value={r}>{ROLE_LABEL[r]}</option>)}
             </select>
           </label>
           <button class="btn btn-primary btn-small" type="submit">Add</button>
@@ -134,13 +137,13 @@ const people = rows.map((r) => ({ ...r, trainings: splitTrainings(r.trainings), 
                         <input type="hidden" name="action" value="role" />
                         <input type="hidden" name="cid" value={p.cid} />
                         <select name="role" class={`rolesel r-${p.role}`} data-autosave aria-label={`Role for ${p.label}`}>
-                          {(['student', 'mentor', 'staff'] as Role[]).map((r) => <option value={r} selected={p.role === r}>{ROLE_LABEL[r]}</option>)}
+                          {ROLES.map((r) => <option value={r} selected={p.role === r}>{ROLE_LABEL[r]}</option>)}
                         </select>
                         <noscript><button class="btn btn-quiet btn-small" type="submit">Save</button></noscript>
                       </form>
                     </td>
                     <td data-label="Trainings">
-                      {p.role === 'staff' ? (
+                      {p.role === 'staff' || p.role === 'examiner' ? (
                         <span class="small muted">All courses</span>
                       ) : (
                       <div class="chips">
@@ -199,7 +202,7 @@ const people = rows.map((r) => ({ ...r, trainings: splitTrainings(r.trainings), 
         )
       }
       <p class="small muted note">
-        People appear here after they log in for the first time, or when you add them by CID. Students see the courses for each training they have, plus courses marked “For everyone”. Mentors and training staff see all courses. <a href="/admin/trainings/">Edit the training categories</a>.
+        People appear here after they log in for the first time, or when you add them by CID. Students, visiting controllers and mentors see the courses for each training they have, plus courses marked “For everyone”. Visiting controllers don’t have to take tests. Mentors can also add booking sessions. Staff see all courses and mark tests; training staff can also edit. <a href="/admin/trainings/">Edit the training categories</a>.
       </p>
     </section>
   </div>
@@ -329,6 +332,14 @@ const people = rows.map((r) => ({ ...r, trainings: splitTrainings(r.trainings), 
   .app .r-mentor {
     background-color: var(--info-bg);
     color: var(--info-ink);
+  }
+  .app .r-examiner {
+    background-color: var(--magenta-soft);
+    color: var(--magenta-ink);
+  }
+  .app .r-visiting {
+    background-color: var(--warn-bg);
+    color: var(--warn-ink);
   }
   .app .r-student {
     background-color: var(--paper-2);

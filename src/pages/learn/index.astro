@@ -7,7 +7,7 @@ export const prerender = false;
 const u = Astro.locals.user;
 if (!u) return Astro.redirect('/login/?next=' + encodeURIComponent(Astro.url.pathname));
 const courses = await coursesFor(u);
-const student = u.role === 'student';
+const student = u.role === 'student' || u.role === 'visiting';
 ---
 
 <Base title="Courses · Echo Sierra" user={u}>
@@ -20,7 +20,9 @@ const student = u.role === 'student';
             ? u.trainings.length
               ? `Theory and practice for your ${u.trainings.join(', ')} training. Exercises here are practice: they don't count as sessions with your mentor.`
               : 'You will see the courses for your training here once training staff have given you one.'
-            : 'All courses. Students only see the courses for the trainings they have and the ones meant for everyone.'
+            : u.role === 'mentor'
+              ? `The courses for the trainings you've been given${u.trainings.length ? ` (${u.trainings.join(', ')})` : ''}, and the ones meant for everyone. Training staff give you trainings on the Access page.`
+              : 'All courses. Students and mentors only see the courses for the trainings they have and the ones meant for everyone.'
         }
       </p>
     </header>
